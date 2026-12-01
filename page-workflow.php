@@ -1635,7 +1635,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                     <label class="text-xs text-gray-500">Text colour</label>
                                     <input type="color" x-model="conceptForm.briefDetails.descriptionColor" class="h-7 w-9 p-0 border rounded cursor-pointer bg-transparent">
                                 </div>
-                                <textarea x-model="conceptForm.description" :required="conceptMediaType !== 'video'" :disabled="conceptDescriptionNA" rows="3" :style="`color:${conceptForm.briefDetails.descriptionColor || '#111827'}`" class="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-800" :placeholder="conceptMediaType === 'video' ? 'Optional — use reference link and inspiration images if no written brief' : 'Instructions for the designer to create this content...'"></textarea>
+                                <textarea x-model="conceptForm.description" :required="conceptMediaType !== 'video'" :disabled="conceptDescriptionNA" rows="3" :style="hubReadableStyle(conceptForm.briefDetails.descriptionColor, 'description')" class="hub-readable-text w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-800" :placeholder="conceptMediaType === 'video' ? 'Optional — use reference link and inspiration images if no written brief' : 'Instructions for the designer to create this content...'"></textarea>
                             </div>
                             <div class="col-span-2">
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Caption <span class="text-xs text-gray-500 font-normal">(Post text for client review)</span></label>
@@ -1643,7 +1643,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                     <label class="text-xs text-gray-500">Text colour</label>
                                     <input type="color" x-model="conceptForm.briefDetails.captionColor" class="h-7 w-9 p-0 border rounded cursor-pointer bg-transparent">
                                 </div>
-                                <textarea x-model="conceptForm.caption" rows="3" :style="`color:${conceptForm.briefDetails.captionColor || '#6B7280'}`" class="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" placeholder="The caption/text that will be posted with this content..."></textarea>
+                                <textarea x-model="conceptForm.caption" rows="3" :style="hubReadableStyle(conceptForm.briefDetails.captionColor, 'caption')" class="hub-readable-text w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" placeholder="The caption/text that will be posted with this content..."></textarea>
                             </div>
                             <div class="col-span-2" x-show="conceptMediaType === 'graphic'">
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -1979,11 +1979,11 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                         </div>
                         <div class="mb-6">
                             <p class="text-sm text-gray-500 dark:text-gray-400 mb-2">Description</p>
-                            <p class="whitespace-pre-wrap" :style="`color:${selectedConcept?.briefDetails?.descriptionColor || '#111827'}`" x-text="selectedConcept?.description"></p>
+                            <p class="whitespace-pre-wrap hub-readable-text" :style="hubReadableStyle(selectedConcept?.briefDetails?.descriptionColor, 'description')" x-text="selectedConcept?.description"></p>
                         </div>
                         <div x-show="selectedConcept?.caption" class="mb-6">
                             <p class="text-sm text-gray-500 dark:text-gray-400 mb-2">Caption</p>
-                            <p class="whitespace-pre-wrap" :style="`color:${selectedConcept?.briefDetails?.captionColor || '#6B7280'}`" x-text="selectedConcept?.caption"></p>
+                            <p class="whitespace-pre-wrap hub-readable-text" :style="hubReadableStyle(selectedConcept?.briefDetails?.captionColor, 'caption')" x-text="selectedConcept?.caption"></p>
                         </div>
                         <div x-show="selectedConcept?.briefDetails?.keyMessage" class="mb-4">
                             <p class="text-sm text-gray-500 dark:text-gray-400">Key Message</p>
@@ -2137,7 +2137,8 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                 <!-- Show existing link -->
                                 <div x-show="selectedConcept?.driveLink" class="flex items-center gap-2 mb-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
                                     <svg class="w-4 h-4 text-green-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                    <a :href="selectedConcept?.driveLink" target="_blank" rel="noopener noreferrer" class="text-sm text-green-700 dark:text-green-400 hover:underline truncate flex-1" x-text="selectedConcept?.driveLink"></a>
+                                    <a x-show="hubSafeUrl(selectedConcept?.driveLink)" :href="hubSafeUrl(selectedConcept?.driveLink)" target="_blank" rel="noopener noreferrer" class="text-sm text-green-700 dark:text-green-400 hover:underline truncate flex-1" x-text="selectedConcept?.driveLink"></a>
+                                    <span x-show="!hubSafeUrl(selectedConcept?.driveLink)" class="text-sm text-amber-700 dark:text-amber-400 truncate flex-1" :title="selectedConcept?.driveLink"><span x-text="selectedConcept?.driveLink"></span> <span class="text-xs">(not a link. Remove it and paste the Drive folder link)</span></span>
                                     <button @click="selectedConcept.driveLink = ''; saveDriveLink(selectedConcept)" class="text-xs text-red-500 hover:text-red-700 shrink-0">Remove</button>
                                 </div>
                                 <!-- Input for new link -->
@@ -2178,7 +2179,8 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                             <div class="mt-4">
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Project Files Link <span class="text-xs font-normal text-gray-500">(optional)</span></label>
                                 <div x-show="selectedConcept?.videoDriveLink" class="flex items-center gap-2 mb-2 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                                    <a :href="selectedConcept?.videoDriveLink" target="_blank" rel="noopener noreferrer" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline truncate flex-1" x-text="selectedConcept?.videoDriveLink"></a>
+                                    <a x-show="hubSafeUrl(selectedConcept?.videoDriveLink)" :href="hubSafeUrl(selectedConcept?.videoDriveLink)" target="_blank" rel="noopener noreferrer" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline truncate flex-1" x-text="selectedConcept?.videoDriveLink"></a>
+                                    <span x-show="!hubSafeUrl(selectedConcept?.videoDriveLink)" class="text-sm text-gray-700 dark:text-gray-300 truncate flex-1" x-text="selectedConcept?.videoDriveLink"></span>
                                     <button type="button" @click="selectedConcept.videoDriveLink = ''; saveVideoDriveLink(selectedConcept)" class="text-xs text-red-500 hover:text-red-700 shrink-0">Remove</button>
                                 </div>
                                 <div x-show="!selectedConcept?.videoDriveLink" class="flex gap-2">
@@ -2569,7 +2571,8 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                             </div>
                             <div x-show="selectedProduction?.driveBackupUrl" class="col-span-2">
                                 <p class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">Drive Backup</p>
-                                <a :href="selectedProduction?.driveBackupUrl" target="_blank" rel="noopener" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline truncate block" x-text="selectedProduction?.driveBackupUrl"></a>
+                                <a x-show="hubSafeUrl(selectedProduction?.driveBackupUrl)" :href="hubSafeUrl(selectedProduction?.driveBackupUrl)" target="_blank" rel="noopener" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline truncate block" x-text="selectedProduction?.driveBackupUrl"></a>
+                                <span x-show="!hubSafeUrl(selectedProduction?.driveBackupUrl)" class="text-sm text-gray-700 dark:text-gray-300 truncate block" x-text="selectedProduction?.driveBackupUrl"></span>
                             </div>
                         </div>
 
@@ -3197,11 +3200,15 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                 <!-- Google Drive Link -->
                                 <div x-show="selectedContentBankItem?.driveLink">
                                     <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Google Drive (Source Files)</p>
-                                    <a :href="selectedContentBankItem?.driveLink" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg hover:bg-yellow-100 dark:hover:bg-yellow-900/30 transition-colors">
+                                    <a x-show="hubSafeUrl(selectedContentBankItem?.driveLink)" :href="hubSafeUrl(selectedContentBankItem?.driveLink)" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg hover:bg-yellow-100 dark:hover:bg-yellow-900/30 transition-colors">
                                         <svg class="w-5 h-5 text-yellow-600 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M7.71 3.5L1.15 15l3.43 5.97h6.56l-3.43-5.97L7.71 3.5zm1.14 0l6.56 11.5H21.97l-6.56-11.5H8.85zm6.56 12.5L12 22h12l-3.43-5.97H15.41z"/></svg>
                                         <span class="text-sm text-yellow-800 dark:text-yellow-300 hover:underline truncate">Open Google Drive Folder</span>
                                         <svg class="w-4 h-4 text-yellow-600 shrink-0 ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                                     </a>
+                                    <p x-show="!hubSafeUrl(selectedContentBankItem?.driveLink)" class="p-3 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 break-words">
+                                        <span x-text="selectedContentBankItem?.driveLink"></span>
+                                        <span class="block text-xs text-gray-500 dark:text-gray-400 mt-1">No Drive link saved. Ask the Esirom team for the source files.</span>
+                                    </p>
                                 </div>
 
                                 <!-- Caption (what clients see) -->
