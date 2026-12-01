@@ -2143,12 +2143,13 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                 </div>
                                 <!-- Input for new link -->
                                 <div x-show="!selectedConcept?.driveLink" class="flex gap-2">
-                                    <input type="url" x-model="driveLinkInput" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+                                    <input type="url" x-model="driveLinkInput" @input="driveLinkError = ''" @keydown.enter.prevent="saveDriveLink(selectedConcept)" placeholder="https://drive.google.com/drive/folders/..." :class="driveLinkError ? 'border-red-500 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'" class="flex-1 min-w-0 border rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
                                     <button @click="saveDriveLink(selectedConcept)" :disabled="!driveLinkInput" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm rounded-lg transition-colors">
                                         Save
                                     </button>
                                 </div>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Paste the Google Drive folder link containing the PSD and source files</p>
+                                <p x-show="driveLinkError" x-text="driveLinkError" role="alert" class="text-xs text-red-600 dark:text-red-400 mt-1"></p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Paste the Google Drive folder link containing the PSD and source files. It must be a drive.google.com link, not a file name.</p>
                             </div>
                         </div>
 
@@ -3468,6 +3469,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                 editingConcept: null,
                 selectedConcept: null,
                 driveLinkInput: '',
+                driveLinkError: '',
                 youtubeLinkInput: '',
                 videoDriveLinkInput: '',
                 newFeedback: '',
@@ -4010,6 +4012,9 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                     } else if (!this.selectedConcept?.driveLink) {
                         this.showToast('Please add the Google Drive link for PSD/source files before submitting', 'error');
                         return;
+                    } else if (!hubIsDriveUrl(this.selectedConcept.driveLink)) {
+                        this.showToast('The PSD/source files link is not a Google Drive link. Remove it and paste the Drive folder link before submitting', 'error');
+                        return;
                     }
                     this.updateConceptStatus('pending_review');
                 },
@@ -4408,7 +4413,15 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
 
                 async saveDriveLink(concept) {
                     const token = localStorage.getItem('token');
-                    const link = this.driveLinkInput || concept.driveLink || '';
+                    const link = (this.driveLinkInput || concept.driveLink || '').trim();
+                    this.driveLinkError = '';
+                    // Instant check before calling the server. Clearing the field (Remove) is always allowed.
+                    if (link && !hubIsDriveUrl(link)) {
+                        this.driveLinkError = /^https?:\/\//i.test(link) || /\.[a-z]{2,}\//i.test(link)
+                            ? 'That is not a Google Drive link. Paste a link that starts with https://drive.google.com/ (a folder or file link).'
+                            : 'That is not a link. Upload the PSD to Google Drive, then paste the Drive folder link here (not the file name).';
+                        return;
+                    }
                     try {
                         const response = await fetch(`${API_URL}/workflow/concepts/${concept._id}`, {
                             method: 'PUT',
@@ -4421,7 +4434,10 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                             this.driveLinkInput = '';
                             this.showToast(link ? 'Google Drive link saved' : 'Google Drive link removed', 'success');
                         } else {
-                            this.showToast('Failed to save Drive link', 'error');
+                            let message = 'Failed to save Drive link';
+                            try { const err = await response.json(); if (err && err.message) { message = err.message; } } catch (e) { /* non-JSON error body */ }
+                            this.driveLinkError = message;
+                            this.showToast(message, 'error');
                         }
                     } catch (error) {
                         console.error('Save drive link error:', error);
@@ -4622,7 +4638,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                     if (!conceptId) { console.error('No concept ID found', concept); return; }
                     try {
                         const response = await fetch(`${API_URL}/workflow/concepts/${conceptId}`, { headers: { 'Authorization': `Bearer ${token}` } });
-                        if (response.ok) { const data = await response.json(); this.selectedConcept = data.concept; this.driveLinkInput = ''; this.youtubeLinkInput = ''; this.videoDriveLinkInput = ''; this.showConceptDetail = true; }
+                        if (response.ok) { const data = await response.json(); this.selectedConcept = data.concept; this.driveLinkInput = ''; this.driveLinkError = ''; this.youtubeLinkInput = ''; this.videoDriveLinkInput = ''; this.showConceptDetail = true; }
                         else { console.error('View concept failed:', response.status); }
                     } catch (error) { console.error('View concept error:', error); }
                 },

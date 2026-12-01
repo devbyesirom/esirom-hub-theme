@@ -75,6 +75,31 @@ $hub_tailwind_src = 'https://cdn.tailwindcss.com' . ($hub_head_plugins !== '' ? 
             return (u.protocol === 'http:' || u.protocol === 'https:') && /\./.test(u.hostname) ? v : '';
         } catch (e) { return ''; }
     };
+    // The PSD / source files field must be a Google Drive link (mirrors isGoogleDriveUrl in the Hub backend, utils/safeUrl.js).
+    // Accepts drive.google.com folders / files / open?id=, docs.google.com documents, and drive.app.goo.gl short links.
+    window.hubIsDriveUrl = function (value) {
+        var v = typeof value === 'string' ? value.trim() : '';
+        if (!v) { return false; }
+        if (/^(?:www\.)?(?:drive|docs)\.google\.com\//i.test(v)) { v = 'https://' + v; }
+        var u;
+        try { u = new URL(v); } catch (e) { return false; }
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') { return false; }
+        var host = u.hostname.toLowerCase();
+        var path = u.pathname;
+        var id = '[A-Za-z0-9_-]{10,}';
+        var idParam = new RegExp('^' + id + '$').test(u.searchParams.get('id') || '');
+        if (host === 'drive.app.goo.gl') { return path.replace(/\//g, '').length > 0; }
+        if (host === 'drive.google.com') {
+            if (new RegExp('^/drive/(?:u/\\d+/)?folders/' + id + '/?$').test(path)) { return true; }
+            if (new RegExp('^/file/(?:u/\\d+/)?d/' + id + '(?:/.*)?$').test(path)) { return true; }
+            return (path === '/open' || path === '/uc' || path === '/folderview') && idParam;
+        }
+        if (host === 'docs.google.com') {
+            if (new RegExp('^/(?:document|spreadsheets|presentation|forms|file)/(?:u/\\d+/)?d/' + id + '(?:/.*)?$').test(path)) { return true; }
+            return path === '/open' && idParam;
+        }
+        return false;
+    };
     // Text colours chosen in the colour picker (concept description / caption) must stay readable in both modes.
     // Returns CSS custom properties; .hub-readable-text (hub-layout CSS below) picks the light or dark one.
     window.hubReadableStyle = function (value, kind) {
