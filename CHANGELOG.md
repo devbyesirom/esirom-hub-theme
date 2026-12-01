@@ -5,6 +5,11 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.91] - 2026-12-01
+
+### Fixed
+- Drive links: placeholder values such as `https://nolink` are treated as not-a-link too (need a dotted host name).
+
 ## [2.3.90] - 2026-12-01
 
 ### Fixed

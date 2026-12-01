@@ -72,7 +72,7 @@ $hub_tailwind_src = 'https://cdn.tailwindcss.com' . ($hub_head_plugins !== '' ? 
         if (/^(?:www\.)?(?:drive|docs)\.google\.com\//i.test(v)) { v = 'https://' + v; }
         try {
             var u = new URL(v);
-            return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname ? v : '';
+            return (u.protocol === 'http:' || u.protocol === 'https:') && /\./.test(u.hostname) ? v : '';
         } catch (e) { return ''; }
     };
     // Text colours chosen in the colour picker (concept description / caption) must stay readable in both modes.
