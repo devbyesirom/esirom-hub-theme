@@ -1,5 +1,17 @@
 [
   {
+    "id": 38,
+    "title": "Drive links must be real Drive links",
+    "version": "2.3.92",
+    "description": "The PSD / Source Files field now only accepts a Google Drive link. If you type a file name or paste a link from another site, the Hub tells you straight away what to fix, so the source files can always be found.",
+    "date": "2026-12-01",
+    "highlights": [
+      "File names and non-Drive links are rejected with a clear message",
+      "Paste the Google Drive folder link containing the PSD and source files"
+    ],
+    "type": "improvement"
+  },
+  {
     "id": 37,
     "title": "Latest News in the Hub",
     "version": "2.3.89",

@@ -5,6 +5,11 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.92] - 2026-12-01
+
+### Changed
+- **Google Drive Link (PSD / Source Files)**: the field now only accepts a Google Drive link (drive.google.com folder or file link, docs.google.com, drive.app.goo.gl). A file name such as `FOSA Vacancy.psd`, or a Dropbox / YouTube / other website link, shows a red message under the field and is not saved. The message from the server is now shown instead of "Failed to save Drive link". Submit for review also refuses a stored value that is not a Drive link. Needs backend v1.9.4.
+
 ## [2.3.91] - 2026-12-01
 
 ### Fixed
