@@ -1488,7 +1488,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                                     </p>
 
                                     <div class="mt-3 flex flex-wrap gap-2">
-                                        <a x-show="booking.driveFolderUrl" :href="booking.driveFolderUrl" target="_blank" rel="noopener noreferrer" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">Open Google Drive Folder</a>
+                                        <a x-show="hubSafeUrl(booking.driveFolderUrl)" :href="hubSafeUrl(booking.driveFolderUrl)" target="_blank" rel="noopener noreferrer" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">Open Google Drive Folder</a>
 
                                         <template x-if="user.role === 'client' && booking.status === 'modification_proposed'">
                                             <div class="flex gap-2">

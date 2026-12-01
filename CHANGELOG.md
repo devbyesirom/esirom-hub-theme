@@ -5,6 +5,12 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.90] - 2026-12-01
+
+### Fixed
+- **Open Google Drive Folder** links: only real http(s) URLs now render as links (new tab). A stored file name such as `Poster.psd` is shown as plain text, with a note, instead of a Hub-relative link that opened the 404 page. Applies to concept, Content Bank, Production and Event Coverage Drive links.
+- **Concept description and caption colours**: text colours picked in the colour picker (for example white) are swapped for a readable colour when they would not show in light mode (near-white) or dark mode (near-black). The stored colour is not changed.
+
 ## [2.3.89] - 2026-11-24
 
 ### Added

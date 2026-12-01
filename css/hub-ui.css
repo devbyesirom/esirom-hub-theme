@@ -1142,3 +1142,7 @@ img, video { max-width: 100%; }
     color: #fff;
 }
 .hub-btn--warning:hover { background: #b45309; }
+
+/* Concept description / caption: author-picked colours that would be unreadable are swapped per mode (see hubReadableStyle in inc/hub-head.php). */
+.hub-readable-text { color: var(--hub-text-light, #111827); }
+.dark .hub-readable-text { color: var(--hub-text-dark, #F3F4F6); }

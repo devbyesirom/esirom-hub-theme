@@ -64,6 +64,50 @@ $hub_tailwind_src = 'https://cdn.tailwindcss.com' . ($hub_head_plugins !== '' ? 
             if (localStorage.getItem('hubDebug') === '1') { console.log.apply(console, arguments); }
         } catch (e) { /* storage unavailable */ }
     };
+    // Only real http(s) URLs may become links. A bare file name or relative path would resolve against the Hub
+    // itself (hub.esirom.com/Poster.psd) and land on the 404 page. "drive.google.com/..." gets https:// added.
+    window.hubSafeUrl = function (value) {
+        var v = typeof value === 'string' ? value.trim() : '';
+        if (!v) { return ''; }
+        if (/^(?:www\.)?(?:drive|docs)\.google\.com\//i.test(v)) { v = 'https://' + v; }
+        try {
+            var u = new URL(v);
+            return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname ? v : '';
+        } catch (e) { return ''; }
+    };
+    // Text colours chosen in the colour picker (concept description / caption) must stay readable in both modes.
+    // Returns CSS custom properties; .hub-readable-text (hub-layout CSS below) picks the light or dark one.
+    window.hubReadableStyle = function (value, kind) {
+        var fallbackLight = kind === 'caption' ? '#6B7280' : '#111827';
+        var fallbackDark = kind === 'caption' ? '#D1D5DB' : '#F3F4F6';
+        var rgb = hubParseColour(value);
+        var light = fallbackLight, dark = fallbackDark;
+        if (rgb) {
+            var css = '#' + rgb.map(function (n) { return ('0' + n.toString(16)).slice(-2); }).join('');
+            light = hubContrast(rgb, [255, 255, 255]) >= 3 ? css : fallbackLight;
+            dark = hubContrast(rgb, [55, 65, 81]) >= 3 ? css : fallbackDark;
+        }
+        return '--hub-text-light:' + light + ';--hub-text-dark:' + dark;
+    };
+    function hubParseColour(value) {
+        var v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+        var m;
+        if (!v) { return null; }
+        if (v === 'white') { return [255, 255, 255]; }
+        if (v === 'black') { return [0, 0, 0]; }
+        if ((m = v.match(/^#([0-9a-f]{3})$/))) { return m[1].split('').map(function (c) { return parseInt(c + c, 16); }); }
+        if ((m = v.match(/^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/))) { return [0, 2, 4].map(function (i) { return parseInt(m[1].substr(i, 2), 16); }); }
+        if ((m = v.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/))) { return [m[1], m[2], m[3]].map(function (n) { return Math.min(255, parseInt(n, 10)); }); }
+        return null;
+    }
+    function hubLuminance(c) {
+        var f = c.map(function (n) { n = n / 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); });
+        return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+    }
+    function hubContrast(a, b) {
+        var l1 = hubLuminance(a), l2 = hubLuminance(b);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
     (function () {
         try {
             if (localStorage.getItem('theme') === 'dark') {
