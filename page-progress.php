@@ -276,6 +276,19 @@ $website_projects_url = esc_url(esirom_hub_page_url('website-projects'));
                                 </div>
                             </div>
 
+                            <!-- PSD Drive link problems for graphic designer -->
+                            <div x-show="goal.id === 'psd_links' && goal.details && goal.details.length > 0" class="mt-3 border-t border-gray-100 dark:border-gray-700 pt-3">
+                                <p class="text-xs font-semibold text-red-600 dark:text-red-400 mb-2">Fix the PSD Drive link on these (<span x-text="(goal.details || []).length"></span>):</p>
+                                <div class="space-y-1.5 max-h-32 overflow-y-auto">
+                                    <template x-for="item in (goal.details || [])" :key="item.title + '-psd'">
+                                        <div class="flex items-start justify-between gap-2 text-xs">
+                                            <span class="text-gray-700 dark:text-gray-300 truncate" x-text="item.title"></span>
+                                            <span class="text-red-500 font-medium whitespace-nowrap flex-shrink-0" x-text="item.problem"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
                             <!-- Pending items for graphic designer -->
                             <div x-show="(goal.id === 'handoffs_completed' || goal.id === 'graphics_completed') && goal.details && goal.details.length > 0" class="mt-3 border-t border-gray-100 dark:border-gray-700 pt-3">
                                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">Still in progress (<span x-text="(goal.details || []).length"></span>):</p>

@@ -5,6 +5,11 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.93] - 2026-12-01
+
+### Added
+- **My Progress** (graphic designers): the new **PSD Drive Links** goal lists the concepts whose PSD / source files link is missing or is not a Google Drive link, so the designer can see exactly what to fix. Needs backend v1.9.5.
+
 ## [2.3.92] - 2026-12-01
 
 ### Changed
