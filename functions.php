@@ -488,7 +488,9 @@ add_action('after_switch_theme', 'esirom_hub_flush_rewrite_rules');
  * Auto-flush rewrite rules if not yet registered (runs once)
  */
 function esirom_hub_maybe_flush_rewrite_rules() {
-    if (get_transient('esirom_hub_rewrite_flushed_v8') !== 'yes') {
+    $rules = get_option('rewrite_rules');
+    $has_report_rule = is_array($rules) && isset($rules['^reports/([a-fA-F0-9]{24})/?$']);
+    if (!$has_report_rule || get_transient('esirom_hub_rewrite_flushed_v8') !== 'yes') {
         esirom_hub_workflow_rewrite_rules();
         esirom_hub_report_rewrite_rules();
         flush_rewrite_rules();
