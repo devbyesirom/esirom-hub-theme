@@ -510,3 +510,6 @@ function esirom_hub_redirect_old_insights() {
     }
 }
 add_action('template_redirect', 'esirom_hub_redirect_old_insights', 1);
+
+// Latest News relay: esirom.com -> Hub backend (esirom.com challenges the backend's own requests).
+require_once get_template_directory() . '/inc/news-relay.php';

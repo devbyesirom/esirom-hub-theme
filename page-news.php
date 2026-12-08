@@ -82,6 +82,11 @@ $dashboard_url = esc_url(esirom_hub_page_url('dashboard'));
                     <p class="hub-empty__text mt-1" x-text="error"></p>
                     <a href="https://esirom.com/news/" target="_blank" rel="noopener" class="hub-btn hub-btn--secondary mt-4 inline-block">Read it on esirom.com</a>
                 </div>
+                <div x-show="!loading && !error && posts.length === 0" x-cloak class="hub-card p-8 text-center max-w-lg mx-auto">
+                    <p class="hub-empty__title">No stories to show yet</p>
+                    <p class="hub-empty__text mt-1">New Latest News posts from esirom.com appear here within about half an hour of going live.</p>
+                    <a href="https://esirom.com/latest-news/" target="_blank" rel="noopener" class="hub-btn hub-btn--secondary mt-4">Open Latest News on esirom.com</a>
+                </div>
                 <div x-show="!loading && !error" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                     <template x-for="post in posts" :key="post.id">
                         <article class="group flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md dark:border-gray-700 dark:bg-gray-800">
@@ -144,7 +149,7 @@ $dashboard_url = esc_url(esirom_hub_page_url('dashboard'));
                                     <button type="button" @click="sendTest()" :disabled="busy" class="hub-btn hub-btn--secondary hub-btn--sm">Email me a test</button>
                                     <button type="button" x-show="isDraft" @click="confirmOpen = true" :disabled="busy" class="hub-btn hub-btn--primary hub-btn--sm">Approve and send to clients</button>
                                     <span x-show="selected && selected.status === 'sending'" class="text-xs font-semibold text-amber-600 dark:text-amber-300">Sending… this page refreshes itself.</span>
-                                    <span x-show="selected && selected.status === 'sent'" class="text-xs text-gray-500 dark:text-gray-400">Sent <span x-text="formatDate(selected.sentAt)"></span> · <span x-text="selected.stats.sent"></span> delivered<span x-show="selected.stats.failed"> · <span x-text="selected.stats.failed"></span> failed</span><span x-show="selected.stats.optedOut"> · <span x-text="selected.stats.optedOut"></span> opted out</span></span>
+                                    <span x-show="selected && selected.status === 'sent'" class="text-xs text-gray-500 dark:text-gray-400">Sent <span x-text="formatDate(selected?.sentAt)"></span> · <span x-text="selected?.stats?.sent"></span> delivered<span x-show="selected?.stats?.failed"> · <span x-text="selected?.stats?.failed"></span> failed</span><span x-show="selected?.stats?.optedOut"> · <span x-text="selected?.stats?.optedOut"></span> opted out</span></span>
                                 </div>
                                 <p class="text-xs text-gray-500 dark:text-gray-400">Audience today: <strong x-text="audience.recipients"></strong> client contacts<span x-show="audience.optedOut"> (<span x-text="audience.optedOut"></span> unsubscribed and skipped)</span>.</p>
                             </div>

@@ -5,6 +5,16 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.94] - 2026-12-08
+
+Needs backend 1.9.6.
+
+- **Messages** no longer sits on "Loading…": the page opens as soon as the session is checked, comments show straight away and DMs fill in when Meta answers (with a small "Loading DMs" note).
+- **Password Vault**: each login shows "Username" and "Password" labels with "Copy username" / "Copy password" buttons (and "Show" instead of "Reveal"). Logins of archived brands are hidden; admins can tick "Show archived brands" to see them, marked "Brand archived".
+- **Ads › Boost posts**: posts show "Boost running" / "Boosted before" from Meta, with a boosted/not-boosted filter, a summary line, and a clear note when a brand has no ad account or only a Page token. Detected ad accounts from past boosts are offered in the dropdown.
+- **Latest News**: new `inc/news-relay.php` pushes esirom.com posts to the backend every 30 minutes (esirom.com shows the backend a bot check). Empty state instead of a blank page.
+- **Agency Overview**: Website Development section removed (it stays on Website Projects).
+
 ## [2.3.93] - 2026-12-01
 
 ### Added

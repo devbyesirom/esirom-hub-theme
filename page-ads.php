@@ -130,7 +130,7 @@ $admin_url = esc_url(esirom_hub_page_url('admin'));
                                 <select x-model="selectedAdAccountId" class="flex-1 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
                                     <option value="">Select from linked accounts…</option>
                                     <template x-for="account in adAccounts" :key="account.id">
-                                        <option :value="account.id" x-text="account.name + ' (' + account.id + ')'"></option>
+                                        <option :value="account.id" x-text="account.name + ' (' + account.id + ')' + (account.detected ? ' · found on this brand\'s past boosts' : '')"></option>
                                     </template>
                                 </select>
                                 <button @click="saveAdAccount()" :disabled="!selectedAdAccountId || savingAdAccount" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold disabled:opacity-60">Save selection</button>
@@ -188,7 +188,26 @@ $admin_url = esc_url(esirom_hub_page_url('admin'));
                         <button @click="platformFilter = 'facebook'; loadAds()" class="px-3 py-1.5 text-xs font-semibold rounded-lg" :class="platformFilter === 'facebook' ? 'bg-white dark:bg-gray-700 shadow-sm' : 'text-gray-500'">Facebook</button>
                         <button @click="platformFilter = 'instagram'; loadAds()" class="px-3 py-1.5 text-xs font-semibold rounded-lg" :class="platformFilter === 'instagram' ? 'bg-white dark:bg-gray-700 shadow-sm' : 'text-gray-500'">Instagram</button>
                     </div>
-                    <p class="text-xs text-gray-500" x-text="postCountsLabel()"></p>
+                    <div class="flex items-center gap-2">
+                        <select x-model="boostFilter" class="rounded-lg border dark:border-gray-600 dark:bg-gray-800 px-2 py-1.5 text-xs" aria-label="Filter by boost">
+                            <option value="all">All posts</option>
+                            <option value="boosted">Boosted</option>
+                            <option value="running">Boost running</option>
+                            <option value="not">Not boosted</option>
+                        </select>
+                        <p class="text-xs text-gray-500" x-text="postCountsLabel()"></p>
+                    </div>
+                </div>
+
+                <div x-show="!loading && boostSummary" class="rounded-xl border dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-xs text-gray-600 dark:text-gray-300 flex flex-wrap gap-x-4 gap-y-1">
+                    <span><strong class="text-emerald-600" x-text="boostSummary?.running || 0"></strong> boost<span x-show="(boostSummary?.running || 0) !== 1">s</span> running now</span>
+                    <span><strong x-text="boostSummary?.boosted || 0"></strong> of these posts have been boosted</span>
+                    <span class="text-gray-400">From Meta, refreshed every few minutes</span>
+                </div>
+
+                <div x-show="!loading && boostSummary && boostSummary.needs" class="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4 text-sm text-amber-900 dark:text-amber-100">
+                    <p x-show="boostSummary?.needs === 'ad_account'"><strong>Boosting is off for this brand:</strong> no Meta ad account is linked yet. Link one above (paste the act_ ID from Ads Manager) to turn on the Boost buttons.</p>
+                    <p x-show="boostSummary?.needs === 'user_token'"><strong>Boosting may fail for this brand:</strong> the Hub only holds this brand's Page token. Meta needs a person or system-user token with <code>ads_management</code> on the ad account to create boosts. An admin needs to reconnect Facebook for this brand in Admin with ads permissions turned on.</p>
                 </div>
 
                 <div x-show="loading" class="flex justify-center py-16">
@@ -200,7 +219,7 @@ $admin_url = esc_url(esirom_hub_page_url('admin'));
                 </div>
 
                 <div x-show="!loading && boostablePosts.length > 0" class="grid gap-4">
-                    <template x-for="post in boostablePosts" :key="post._id">
+                    <template x-for="post in visiblePosts()" :key="post._id">
                         <div class="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 p-4 flex flex-col sm:flex-row gap-4">
                             <div class="w-full sm:w-24 h-24 rounded-lg bg-gray-100 dark:bg-gray-700 overflow-hidden flex-shrink-0">
                                 <img x-show="post.mediaUrl" :src="post.mediaUrl" alt="" class="w-full h-full object-cover">
@@ -211,7 +230,9 @@ $admin_url = esc_url(esirom_hub_page_url('admin'));
                                     <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full"
                                           :class="post.platform === 'instagram' ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'"
                                           x-text="post.platform"></span>
-                                    <span x-show="post.isPaid" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">Boosted</span>
+                                    <span x-show="post.boost?.status === 'running'" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-600 text-white">Boost running</span>
+                                    <span x-show="post.boost && post.boost.status !== 'running'" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">Boosted before</span>
+                                    <span x-show="!post.boost && post.isPaid" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">Boosted</span>
                                 </div>
                                 <p class="text-sm mt-2 line-clamp-2" x-text="post.text || '(No caption)'"></p>
                                 <p class="text-xs text-gray-500 mt-1" x-text="fmtDate(post.publishedDate) + ' · Reach ' + fmtNum(post.reach) + ' · Engagement ' + fmtNum(post.engagement)"></p>
@@ -223,7 +244,7 @@ $admin_url = esc_url(esirom_hub_page_url('admin'));
                                         class="px-4 py-2 text-xs font-semibold rounded-xl text-white disabled:opacity-50 disabled:cursor-not-allowed"
                                         :class="adAccountId ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-gray-400'"
                                         :title="adAccountId ? 'Boost this post' : 'Link an ad account first'">
-                                    <span x-show="boostingPostId !== post._id">Boost Post</span>
+                                    <span x-show="boostingPostId !== post._id" x-text="post.boost ? 'Boost again' : 'Boost Post'"></span>
                                     <span x-show="boostingPostId === post._id">Boosting…</span>
                                 </button>
                             </div>
@@ -353,6 +374,8 @@ function adsApp() {
         selectedClient: null,
         selectedClientName: '',
         boostablePosts: [],
+        boostSummary: null,
+        boostFilter: 'all',
         campaigns: [],
         platforms: {},
         adAccounts: [],
@@ -460,8 +483,12 @@ function adsApp() {
                 const qs = this.platformFilter && this.platformFilter !== 'all' ? `?platform=${this.platformFilter}` : '';
                 const res = await fetch(`${API_URL}/social-media/ads/${this.selectedClient}${qs}`, { headers: this.headers() });
                 const data = await res.json();
+                if (!data.success) {
+                    this.showToast(data.message || 'Could not load ads for this brand', 'error');
+                }
                 if (data.success) {
                     this.boostablePosts = data.data.boostablePosts || [];
+                    this.boostSummary = data.data.boostSummary || null;
                     this.campaigns = data.data.campaigns || [];
                     this.platforms = data.data.platforms || {};
                     this.adAccounts = data.data.adAccounts || [];
@@ -477,9 +504,19 @@ function adsApp() {
                     this.manualAdAccountId = this.adAccountId ? ('act_' + this.adAccountId) : '';
                     this.manualAdAccountName = this.adAccountName || '';
                 }
+            } catch (e) {
+                this.showToast('Could not load ads for this brand. Please try again.', 'error');
             } finally {
                 this.loading = false;
             }
+        },
+
+        visiblePosts() {
+            const f = this.boostFilter;
+            if (f === 'boosted') return this.boostablePosts.filter(p => p.boost || p.isPaid);
+            if (f === 'running') return this.boostablePosts.filter(p => p.boost?.status === 'running');
+            if (f === 'not') return this.boostablePosts.filter(p => !p.boost && !p.isPaid);
+            return this.boostablePosts;
         },
 
         postCountsLabel() {
