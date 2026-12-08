@@ -3,7 +3,7 @@
  * Shared sidebar navigation for client view (viewMode === 'client').
  *
  * Expects:
- *   $hub_client_nav_active   content_bank|password_vault|brand_info|news|published_posts|overview|reports|event_coverage|content_calendar|website_projects
+ *   $hub_client_nav_active   home|content_bank|password_vault|brand_info|news|published_posts|overview|reports|event_coverage|content_calendar|website_projects
  *   $hub_client_nav_context    site|dashboard
  *   $hub_nav_alpine_labels     bool
  */
@@ -18,6 +18,7 @@ $hub_nav_alpine_labels = !empty($hub_nav_alpine_labels);
 $hub_label_attrs = $hub_nav_alpine_labels ? ' x-show="isSidebarOpen"' : '';
 
 $hub_workflow_url = esc_url(esirom_hub_page_url('workflow')) . '?tab=contentBank';
+$hub_home_url = esc_url(esirom_hub_page_url('home'));
 $hub_dashboard_url = esc_url(esirom_hub_page_url('dashboard'));
 $hub_vault_url = esc_url(esirom_hub_page_url('password-vault'));
 $hub_calendar_url = esc_url(esirom_hub_page_url('content-calendar'));
@@ -43,6 +44,13 @@ $hub_view_class = function ($view) {
 ?>
 
 <div <?php echo $hub_client_show; ?> class="space-y-3">
+
+    <div class="space-y-0.5">
+        <a href="<?php echo $hub_home_url; ?>" class="<?php echo esc_attr($hub_link_class('home')); ?>"<?php echo $hub_current('home'); ?>>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg>
+            <span class="nav-text"<?php echo $hub_label_attrs; ?>>Home</span>
+        </a>
+    </div>
 
     <div class="space-y-0.5">
         <p class="hub-nav-group-title"<?php echo $hub_label_attrs; ?>><span>Content</span></p>

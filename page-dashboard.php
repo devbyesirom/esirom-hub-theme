@@ -1033,11 +1033,36 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4m0 0L8 8m4-4v12"/></svg>
                                 Upload PDF
                             </button>
-                            <button @click="reportBuilderOpen = !reportBuilderOpen" class="hub-btn hub-btn--primary hub-btn--sm">
+                            <button @click="eoyOpen = !eoyOpen; if (eoyOpen) reportBuilderOpen = false" class="hub-btn hub-btn--secondary hub-btn--sm">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                <span x-text="eoyOpen ? 'Close' : 'End of Year'"></span>
+                            </button>
+                            <button @click="reportBuilderOpen = !reportBuilderOpen; if (reportBuilderOpen) eoyOpen = false" class="hub-btn hub-btn--primary hub-btn--sm">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                                 <span x-text="reportBuilderOpen ? 'Close' : 'New report'"></span>
                             </button>
                         </div>
+                    </div>
+
+                    <!-- End of Year report (on demand, one brand at a time) -->
+                    <div x-show="isReportStaff() && eoyOpen" x-transition.opacity x-cloak class="bg-white dark:bg-gray-800/60 rounded-2xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 mb-6">
+                        <div class="flex flex-col md:flex-row md:items-end gap-4">
+                            <div class="flex-1 min-w-0">
+                                <h3 class="text-base font-semibold text-gray-900 dark:text-white">End of Year report</h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">The full year for this brand: Instagram views, accounts reached and interactions month by month, posts per month, top posts and current followers. It is built from monthly windows and takes up to a minute. It is saved as a draft for review, like the monthly reports. Nothing is sent to the client.</p>
+                            </div>
+                            <label class="text-xs text-gray-600 dark:text-gray-300">Year
+                                <select x-model.number="eoyYear" class="mt-1 block rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm px-3 py-2">
+                                    <template x-for="y in eoyYears()" :key="y"><option :value="y" x-text="y" :selected="y === eoyYear"></option></template>
+                                </select>
+                            </label>
+                            <button @click="generateEndOfYear()" :disabled="eoyBusy || !getClientId()" class="hub-btn hub-btn--primary hub-btn--sm disabled:opacity-50">
+                                <span x-show="eoyBusy" class="hub-spinner"></span>
+                                <span x-text="eoyBusy ? 'Building… (up to a minute)' : 'Create draft'"></span>
+                            </button>
+                        </div>
+                        <p x-show="!getClientId()" class="text-xs text-amber-700 dark:text-amber-300 mt-3">Choose a brand first.</p>
+                        <p x-show="eoyError" class="text-xs text-rose-600 dark:text-rose-400 mt-3" x-text="eoyError"></p>
                     </div>
 
                     <!-- New report (collapsible) -->
@@ -1185,6 +1210,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                             <option value="all">Auto &amp; manual</option>
                             <option value="auto">Auto-generated</option>
                             <option value="manual">Manual / uploaded</option>
+                            <option value="eoy">End of Year</option>
                         </select>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-auto" x-text="filteredReports().length + ' report' + (filteredReports().length === 1 ? '' : 's')"></span>
                     </div>
@@ -1225,14 +1251,28 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                                                     </button>
                                                     <div x-show="reportMenu === 'm-' + report._id" x-transition.opacity x-cloak class="absolute right-0 mt-1 w-40 z-20 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg py-1 text-sm">
                                                         <button @click="reportMenu = null; startReportEdit(report)" class="w-full text-left px-3 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Rename</button>
-                                                        <button x-show="report.source !== 'uploaded'" @click="reportMenu = null; openReport(report)" class="w-full text-left px-3 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">PDF preview</button>
+                                                        <button x-show="report.source !== 'uploaded' && !isEoyReport(report)" @click="reportMenu = null; openReport(report)" class="w-full text-left px-3 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">PDF preview</button>
                                                         <button @click="reportMenu = null; deleteReport(report)" class="w-full text-left px-3 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">Delete</button>
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
 
-                                        <dl x-show="report.source !== 'uploaded'" class="grid grid-cols-3 gap-2 mt-4 mb-5">
+                                        <dl x-show="isEoyReport(report)" class="grid grid-cols-3 gap-2 mt-4 mb-5">
+                                            <div class="rounded-xl bg-gray-50 dark:bg-gray-900/40 px-3 py-2">
+                                                <dt class="text-[11px] text-gray-500 dark:text-gray-400">Posts</dt>
+                                                <dd class="text-base font-semibold text-gray-900 dark:text-white" x-text="formatNumber(report.customData?.postCount ?? 0)"></dd>
+                                            </div>
+                                            <div class="rounded-xl bg-gray-50 dark:bg-gray-900/40 px-3 py-2">
+                                                <dt class="text-[11px] text-gray-500 dark:text-gray-400">Views</dt>
+                                                <dd class="text-base font-semibold text-gray-900 dark:text-white" x-text="formatNumber(report.metrics?.totalViews || 0)"></dd>
+                                            </div>
+                                            <div class="rounded-xl bg-gray-50 dark:bg-gray-900/40 px-3 py-2">
+                                                <dt class="text-[11px] text-gray-500 dark:text-gray-400">Interactions</dt>
+                                                <dd class="text-base font-semibold text-gray-900 dark:text-white" x-text="formatNumber(report.metrics?.totalEngagement || 0)"></dd>
+                                            </div>
+                                        </dl>
+                                        <dl x-show="report.source !== 'uploaded' && !isEoyReport(report)" class="grid grid-cols-3 gap-2 mt-4 mb-5">
                                             <div class="rounded-xl bg-gray-50 dark:bg-gray-900/40 px-3 py-2">
                                                 <dt class="text-[11px] text-gray-500 dark:text-gray-400">Posts</dt>
                                                 <dd class="text-base font-semibold text-gray-900 dark:text-white" x-text="formatNumber(report.customData?.postCount ?? 0)"></dd>
@@ -2350,6 +2390,39 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                 reportBuilderOpen: false,
                 reportMenu: null,
                 reportFilter: { status: 'all', kind: 'all' },
+                eoyOpen: false,
+                eoyBusy: false,
+                eoyError: '',
+                eoyYear: Number(new Date().toLocaleDateString('en-GB', { year: 'numeric', timeZone: 'America/Jamaica' })),
+                eoyYears() { const now = Number(new Date().toLocaleDateString('en-GB', { year: 'numeric', timeZone: 'America/Jamaica' })); return [now, now - 1, now - 2]; },
+                isEoyReport(r) { return r?.customData?.reportType === 'end_of_year'; },
+                async generateEndOfYear(replace = false) {
+                    const clientId = this.getClientId();
+                    if (!clientId || this.eoyBusy) return;
+                    this.eoyBusy = true; this.eoyError = '';
+                    try {
+                        const res = await fetch(`${API_URL}/reports/end-of-year`, {
+                            method: 'POST',
+                            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ clientId, year: this.eoyYear, replace })
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.status === 409 && data.code === 'EXISTS' && !replace) {
+                            this.eoyBusy = false;
+                            if (confirm(`There is already an End of Year ${this.eoyYear} report for this brand (${data.data?.reviewStatus || 'draft'}). Rebuild it with the latest numbers? The old one will be hidden.`)) {
+                                return this.generateEndOfYear(true);
+                            }
+                            return;
+                        }
+                        if (!res.ok || !data.success) throw new Error(data.message || 'Could not build the End of Year report.');
+                        this.showToast('End of Year draft created.', 'success');
+                        this.eoyOpen = false;
+                        await this.loadReports();
+                        if (data.data?._id) window.location.href = this.reportUrl(data.data);
+                    } catch (e) {
+                        this.eoyError = e.message || 'Could not build the End of Year report.';
+                    } finally { this.eoyBusy = false; }
+                },
                 isReportStaff() { return this.user?.role === 'admin' || this.user?.role === 'brand_rep'; },
                 reportUrl(r) { return '<?php echo esc_url(home_url('/reports/')); ?>' + r._id + '/'; },
                 reportStatusLabel(r) { return ({ draft: 'Draft', in_review: 'In review', approved: 'Approved', published: 'Published' })[r.reviewStatus || 'published']; },
@@ -2363,6 +2436,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                 },
                 reportStart(r) { return new Date(r.dateRange?.start || r.createdAt); },
                 reportMonthLabel(r) {
+                    if (this.isEoyReport(r)) return 'End of Year ' + (r.customData?.reportYear || this.reportStart(r).getFullYear());
                     const s = this.reportStart(r), e = new Date(r.dateRange?.end || s);
                     const opt = { month: 'long', year: 'numeric', timeZone: 'America/Jamaica' };
                     const a = s.toLocaleDateString('en-GB', opt), b = e.toLocaleDateString('en-GB', opt);
@@ -2380,6 +2454,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                         const auto = !!r.customData?.autoGenerated;
                         if (f.kind === 'auto' && !auto) return false;
                         if (f.kind === 'manual' && auto) return false;
+                        if (f.kind === 'eoy' && !this.isEoyReport(r)) return false;
                         return true;
                     });
                 },
@@ -2387,7 +2462,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                     const by = {};
                     this.filteredReports()
                         .slice()
-                        .sort((a, b) => this.reportStart(b) - this.reportStart(a))
+                        .sort((a, b) => (this.isEoyReport(b) - this.isEoyReport(a)) || (this.reportStart(b) - this.reportStart(a)))
                         .forEach((r) => {
                             const y = this.reportStart(r).toLocaleDateString('en-GB', { year: 'numeric', timeZone: 'America/Jamaica' });
                             (by[y] = by[y] || []).push(r);

@@ -1,7 +1,7 @@
 <?php
 /**
  * Web report: hub.esirom.com/reports/{id}/
- * Renders a monthly report from its versioned JSON snapshot. "Download PDF" prints this same page.
+ * Renders a monthly or End of Year report (snapshot.kind === 'end_of_year') from its versioned JSON snapshot. "Download PDF" prints this same page.
  */
 if (!defined('ABSPATH')) exit;
 show_admin_bar(false);
@@ -60,6 +60,13 @@ table.pb{width:100%;border-collapse:collapse;font-size:14px}table.pb td,table.pb
 .editor textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.5 Inter,sans-serif;min-height:90px}
 .editor label{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;display:block;margin:12px 0 6px}
 .center{text-align:center;padding:80px 0;color:var(--mut)}
+.chart{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:150px;margin-top:12px}
+.chart .col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.chart .col i{display:block;width:100%;max-width:34px;border-radius:6px 6px 2px 2px;min-height:2px}
+.chart .col .na-bar{height:100%;width:100%;max-width:34px;border:1px dashed #cbd5e1;border-radius:6px;background:repeating-linear-gradient(45deg,transparent,transparent 4px,#f1f5f9 4px,#f1f5f9 8px)}
+.chart .col span{font-size:10px;color:var(--mut);margin-top:4px}.chart .col em{font-style:normal;font-size:10px;color:var(--ink);font-weight:600;margin-bottom:3px;white-space:nowrap}
+table.pb td.unav{color:var(--mut);font-style:italic}
+ul.notes{margin:0;padding-left:18px;line-height:1.6;color:var(--mut);font-size:13px}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -99,11 +106,11 @@ table.pb{width:100%;border-collapse:collapse;font-size:14px}table.pb td,table.pb
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div class="ai" style="margin:0">Review &amp; edit</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn" @click="editing = !editing" x-text="editing ? 'Close editor' : 'Edit summary & plan'" :disabled="r.reviewStatus === 'published' && role !== 'admin'"></button>
+          <button class="btn" @click="editing = !editing" x-text="editing ? 'Close editor' : (isEoy() ? 'Edit summary & next year' : 'Edit summary & plan')" :disabled="r.reviewStatus === 'published' && role !== 'admin'"></button>
           <button class="btn" x-show="r.reviewStatus === 'draft'" @click="act('submit')" :disabled="busy">Submit for approval</button>
           <button class="btn btn-w" x-show="role === 'admin' && ['in_review','approved'].includes(r.reviewStatus)" @click="act('return')" :disabled="busy">Send back to draft</button>
           <button class="btn btn-p" x-show="role === 'admin' && ['draft','in_review'].includes(r.reviewStatus)" @click="act('approve')" :disabled="busy">Approve</button>
-          <button class="btn btn-g" x-show="role === 'admin' && r.reviewStatus === 'approved'" @click="publish()" :disabled="busy">Publish &amp; email client</button>
+          <button class="btn btn-g" x-show="role === 'admin' && r.reviewStatus === 'approved'" @click="publish()" :disabled="busy" x-text="isEoy() ? 'Publish to client' : 'Publish & email client'"></button>
         </div>
       </div>
       <div x-show="editing">
@@ -111,7 +118,7 @@ table.pb{width:100%;border-collapse:collapse;font-size:14px}table.pb td,table.pb
         <textarea x-model="form.executiveSummary" rows="4"></textarea>
         <label>What worked (one per line)</label>
         <textarea x-model="form.whatWorked"></textarea>
-        <label>Next month plan (one per line)</label>
+        <label x-text="isEoy() ? 'Plan for next year (one per line)' : 'Next month plan (one per line)'"></label>
         <textarea x-model="form.nextMonthPlan"></textarea>
         <div style="margin-top:10px"><button class="btn btn-p" @click="save()" :disabled="busy">Save changes</button></div>
       </div>
@@ -122,9 +129,9 @@ table.pb{width:100%;border-collapse:collapse;font-size:14px}table.pb td,table.pb
     <div class="hero">
       <div>
         <img x-show="s.brand.logo" :src="s.brand.logo" alt="">
-        <div class="tag">Esirom · Monthly Social Report</div>
+        <div class="tag" x-text="isEoy() ? 'Esirom · End of Year Report' : 'Esirom · Monthly Social Report'"></div>
         <h1 x-text="s.brand.name"></h1>
-        <div x-text="s.period.label + ' · Jamaica time'"></div>
+        <div x-text="isEoy() ? ('January – December ' + s.period.year + (s.period.complete ? '' : ' (to ' + fmtDate(s.period.end) + ')') + ' · Jamaica time') : (s.period.label + ' · Jamaica time')"></div>
       </div>
       <div>
         <template x-for="p in s.platforms"><span class="pill" x-text="p"></span></template>
@@ -138,6 +145,8 @@ table.pb{width:100%;border-collapse:collapse;font-size:14px}table.pb td,table.pb
       <p x-text="r.review?.executiveSummary || 'Summary not written yet.'"></p>
     </div>
 
+    <template x-if="!isEoy()">
+    <div>
     <h2>Headline numbers</h2>
     <div class="grid" :class="isAccount() ? 'k5' : 'k4'">
       <div class="card kpi"><div class="l">Content published</div><div class="v" x-text="num(s.kpis.posts)"></div>
@@ -215,6 +224,91 @@ table.pb{width:100%;border-collapse:collapse;font-size:14px}table.pb td,table.pb
       </div>
     </div>
 
+    </div>
+    </template>
+
+    <!-- End of Year -->
+    <template x-if="isEoy()">
+    <div>
+      <h2 x-text="'The year in numbers · ' + s.period.year"></h2>
+      <div class="grid k5">
+        <div class="card kpi"><div class="l">Content published</div><div class="v" x-text="num(s.totals.posts)"></div><div class="na" x-text="s.totals.busiestMonth ? ('Busiest: ' + s.totals.busiestMonth.month + ' (' + s.totals.busiestMonth.posts + ')') : ''"></div></div>
+        <div class="card kpi"><div class="l">Views</div><div class="v" x-text="s.totals.views === null ? '—' : num(s.totals.views)"></div><div class="na" x-text="s.totals.peakViews ? ('Best month: ' + s.totals.peakViews.month) : 'Not available'"></div></div>
+        <div class="card kpi"><div class="l">Accounts reached</div><div class="v" x-text="s.totals.reachAverage === null ? '—' : num(s.totals.reachAverage)"></div><div class="na" x-text="s.totals.peakReach ? ('a month on average · best: ' + s.totals.peakReach.month + ' ' + num(s.totals.peakReach.value)) : 'Not available'"></div></div>
+        <div class="card kpi"><div class="l">Interactions</div><div class="v" x-text="s.totals.interactions === null ? '—' : num(s.totals.interactions)"></div><div class="na">likes, comments, shares, saves</div></div>
+        <div class="card kpi"><div class="l">Interaction rate</div><div class="v" x-text="s.totals.interactionRate === null ? '—' : s.totals.interactionRate.toFixed(1) + '%'"></div><div class="na">interactions ÷ accounts reached</div></div>
+      </div>
+      <p class="na" style="margin:10px 0 0" x-text="'Instagram account figures for ' + s.totals.monthsWithData + ' of ' + s.totals.monthsInReport + ' months. Months Meta could not provide are marked and left out of the totals.'"></p>
+
+      <h2>Month by month</h2>
+      <div class="grid k2">
+        <template x-for="m in eoyCharts()" :key="m.key">
+          <div class="card">
+            <div class="l na" style="font-size:13px;font-weight:600;color:var(--ink)" x-text="m.title"></div>
+            <div class="chart">
+              <template x-for="row in s.months" :key="m.key + row.key">
+                <div class="col" :title="row.label + ': ' + (eoyVal(row, m.key) === null ? (row.note || 'Not available') : num(eoyVal(row, m.key)))">
+                  <em x-show="eoyVal(row, m.key) !== null" x-text="num(eoyVal(row, m.key))"></em>
+                  <i x-show="eoyVal(row, m.key) !== null" :style="'height:' + eoyPct(row, m.key) + '%;background:' + m.color"></i>
+                  <div x-show="eoyVal(row, m.key) === null" class="na-bar"></div>
+                  <span x-text="row.short + (row.partial ? '*' : '')"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+      <p class="na" style="margin:10px 0 0">Shaded bars: Meta had no figures for that month. * month still in progress.</p>
+
+      <div class="card" style="margin-top:16px;overflow-x:auto"><table class="pb">
+        <thead><tr><th>Month</th><th>Posts</th><th>Views</th><th>Accounts reached</th><th>Interactions</th><th>Interaction rate</th></tr></thead>
+        <tbody>
+          <template x-for="row in s.months" :key="'t' + row.key"><tr>
+            <td x-text="row.label + (row.partial ? ' (to date)' : '')"></td>
+            <td x-text="row.posts"></td>
+            <template x-if="row.available"><td x-text="row.views === null ? '—' : num(row.views)"></td></template>
+            <template x-if="row.available"><td x-text="row.reach === null ? '—' : num(row.reach)"></td></template>
+            <template x-if="row.available"><td x-text="row.interactions === null ? '—' : num(row.interactions)"></td></template>
+            <template x-if="row.available"><td x-text="row.interactionRate === null ? '—' : row.interactionRate.toFixed(1) + '%'"></td></template>
+            <template x-if="!row.available"><td colspan="4" class="unav" x-text="row.note || 'Not available from Meta'"></td></template>
+          </tr></template>
+          <tr style="font-weight:700"><td>Year</td><td x-text="s.totals.posts"></td><td x-text="s.totals.views === null ? '—' : num(s.totals.views)"></td><td x-text="s.totals.reachAverage === null ? '—' : num(s.totals.reachAverage) + ' avg'"></td><td x-text="s.totals.interactions === null ? '—' : num(s.totals.interactions)"></td><td x-text="s.totals.interactionRate === null ? '—' : s.totals.interactionRate.toFixed(1) + '%'"></td></tr>
+        </tbody></table></div>
+
+      <div x-show="(s.topContent || []).length">
+        <h2>Top posts of the year</h2>
+        <div class="grid k3">
+          <template x-for="t in s.topContent.slice(0, 9)">
+            <a class="card post" :href="t.permalink || null" target="_blank" rel="noopener">
+              <div class="thumb" :style="t.imageUrl ? 'background-image:url(' + t.imageUrl + ')' : ''"><span x-text="typeLabel(t) + (t.publishedDate ? ' · ' + fmtDate(t.publishedDate) : '')"></span></div>
+              <div class="b"><b x-text="t.title"></b>
+                <div class="m" x-text="(t.platforms || [t.platform]).map(label).join(' + ') + ' · reach ' + num(t.reach) + ' · ' + num(t.engagement) + ' engagements'"></div></div>
+            </a>
+          </template>
+        </div>
+      </div>
+
+      <h2>Insights &amp; next year</h2>
+      <div class="grid k2">
+        <div class="card"><div class="ai">✦ What worked</div><ul class="rec"><template x-for="w in (r.review?.whatWorked || [])"><li x-text="w"></li></template></ul></div>
+        <div class="card"><div class="ai">✦ Plan for next year</div><ul class="rec"><template x-for="w in (r.review?.nextMonthPlan || [])"><li x-text="w"></li></template></ul>
+          <p class="na" x-show="!(r.review?.nextMonthPlan || []).length" style="margin:0">To be added by the Esirom team.</p></div>
+      </div>
+
+      <div x-show="s.followers && (s.followers.instagram || s.followers.facebook)">
+        <h2>Followers today</h2>
+        <div class="grid k3">
+          <div class="card kpi" x-show="s.followers?.instagram"><div class="l">Instagram followers</div><div class="v" x-text="num(s.followers?.instagram)"></div></div>
+          <div class="card kpi" x-show="s.followers?.facebook"><div class="l">Facebook followers</div><div class="v" x-text="num(s.followers?.facebook)"></div></div>
+          <div class="card kpi"><div class="l">As of</div><div class="v" style="font-size:20px" x-text="fmtDate(s.followers?.asOf || s.generatedAt)"></div><div class="na">Meta keeps no monthly follower history</div></div>
+        </div>
+      </div>
+
+      <h2>How this report is measured</h2>
+      <div class="card"><ul class="notes"><template x-for="n in (s.notes || [])"><li x-text="n"></li></template></ul></div>
+    </div>
+    </template>
+
     <div class="foot"><span>Prepared by Esirom · hub.esirom.com</span><span x-text="'Data snapshot ' + fmtDate(s.generatedAt) + ' · v' + r.version"></span></div>
   </div>
   </template>
@@ -244,7 +338,7 @@ function webReport() {
       if (!res.ok) { this.error = res.status === 404 ? 'This report is not available.' : (j.message || 'Could not load this report.'); return; }
       this.r = j.data; this.s = j.data.snapshot;
       if (!this.s) { this.error = 'This report has no web version (uploaded PDF).'; this.r = null; return; }
-      document.title = (this.s.brand.name + ' — ' + this.s.period.label + ' Report');
+      document.title = this.s.kind === 'end_of_year' ? (this.s.brand.name + ' — End of Year ' + this.s.period.year + ' Report') : (this.s.brand.name + ' — ' + this.s.period.label + ' Report');
       this.form = {
         executiveSummary: this.r.review?.executiveSummary || '',
         whatWorked: (this.r.review?.whatWorked || []).join('\n'),
@@ -270,6 +364,10 @@ function webReport() {
       this.msg = action === 'publish' ? ('Published. ' + (ce?.skipped ? (ce.message || 'No client email sent.') : ('Client emails sent: ' + (ce?.sent || 0) + (ce?.failed ? ', failed: ' + ce.failed : '')))) : 'Done.';
     },
     publish() {
+      if (this.isEoy()) {
+        if (!confirm('Publish this End of Year report? The client will be able to see it in the Hub. No email is sent.')) return;
+        return this.act('publish', { sendEmail: false });
+      }
       if (!confirm('Publish this report? The client will see it and the brand\'s client contacts will be emailed.')) return;
       this.act('publish', { sendEmail: true });
     },
@@ -278,6 +376,15 @@ function webReport() {
       const h = this.r.review.history.slice(-3).map((x) => x.action + ' ' + this.fmtDate(x.at));
       return 'Recent: ' + h.join(' · ');
     },
+    isEoy() { return !!(this.s && this.s.kind === 'end_of_year'); },
+    eoyCharts() { return [
+      { key: 'views', title: 'Views', color: '#7c3aed' },
+      { key: 'reach', title: 'Accounts reached', color: '#10b981' },
+      { key: 'interactions', title: 'Interactions', color: '#f97316' },
+      { key: 'posts', title: 'Posts published', color: '#0ea5e9' }
+    ]; },
+    eoyVal(row, k) { if (k === 'posts') return row.posts || 0; return row.available && row[k] !== null && row[k] !== undefined ? row[k] : null; },
+    eoyPct(row, k) { const max = Math.max(1, ...(this.s.months || []).map((m) => Number(this.eoyVal(m, k)) || 0)); return Math.max(2, Math.round((Number(this.eoyVal(row, k)) || 0) / max * 88)); },
     isAccount() { return this.s && this.s.kpis && this.s.kpis.source === 'instagram_account'; },
     measureNote() {
       const k = this.s.kpis; if (!k) return '';

@@ -176,6 +176,55 @@
         verifiedUser = null;
     }
 
+    // ── Return to the page that was asked for ────────────────────────────────
+    // A Hub page opened while signed out (or whose session expired) is kept for
+    // 30 minutes in this tab; after sign-in the user goes back there instead of
+    // Home. `?next=` / `?redirect=` on the sign-in URL work too. Only same-site
+    // paths are accepted, never another host.
+    var RETURN_KEY = 'hubReturnTo';
+    var RETURN_TTL_MS = 30 * 60 * 1000;
+
+    function isAuthPath(path) {
+        return /^\/(login|register|reset-password|privacy-policy)?\/?$/.test(path || '/');
+    }
+
+    function safeReturnPath(value) {
+        if (typeof value !== 'string' || !value) return null;
+        if (!/^\/(?![\/\\])/.test(value) || value.indexOf('\\') !== -1) return null;
+        if (isAuthPath(value.split(/[?#]/)[0])) return null;
+        return value;
+    }
+
+    function rememberReturnTo() {
+        try {
+            if (isAuthPath(window.location.pathname)) return;
+            var path = window.location.pathname + window.location.search + window.location.hash;
+            sessionStorage.setItem(RETURN_KEY, JSON.stringify({ p: path, at: Date.now() }));
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    function consumeReturnTo() {
+        var out = null;
+        try {
+            var params = new URLSearchParams(window.location.search);
+            out = safeReturnPath(params.get('next') || params.get('redirect'));
+            // WordPress's /login/ → / redirect decodes an encoded "#", so the hash lands on this page.
+            if (out && out.indexOf('#') === -1 && window.location.hash) out += window.location.hash;
+            var raw = sessionStorage.getItem(RETURN_KEY);
+            sessionStorage.removeItem(RETURN_KEY);
+            if (!out && raw) {
+                var saved = JSON.parse(raw);
+                if (saved && Date.now() - Number(saved.at || 0) < RETURN_TTL_MS) out = safeReturnPath(saved.p);
+            }
+        } catch (e) { /* storage unavailable */ }
+        return out;
+    }
+
+    // Opened a Hub page without a session: remember it for after sign-in.
+    try {
+        if (!localStorage.getItem('token')) rememberReturnTo();
+    } catch (e) { /* storage unavailable */ }
+
     function loginUrl(reason) {
         var base = typeof window.ESIROM_LOGIN_URL === 'string' && window.ESIROM_LOGIN_URL ? window.ESIROM_LOGIN_URL : '/';
         if (!reason) return base;
@@ -191,6 +240,7 @@
     function redirectToLogin(reason) {
         if (redirecting) return;
         redirecting = true;
+        if (reason !== DISABLED_REASON) rememberReturnTo();
         clearSession();
         if (reason) {
             try { sessionStorage.setItem(SIGN_OUT_REASON_KEY, reason); } catch (e) { /* storage unavailable */ }
@@ -273,6 +323,8 @@
         loginUrl: loginUrl,
         redirectToLogin: redirectToLogin,
         consumeSignOutReason: consumeSignOutReason,
+        rememberReturnTo: rememberReturnTo,
+        consumeReturnTo: consumeReturnTo,
         installDisabledAccountGuard: installDisabledAccountGuard
     };
 

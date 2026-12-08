@@ -7,6 +7,9 @@
  * server is not challenged, so every 30 minutes (WP-Cron) it reads the latest posts from
  * esirom.com and pushes a trimmed copy to the backend's POST /api/news/ingest.
  *
+ * Only esirom.com's Marketing category (slug `marketing`, id 12, "Online Marketing" in the Hub) is relayed:
+ * Latest News in the Hub is Esirom marketing news only. Override with the option `esirom_news_category_ids`.
+ *
  * Needs the option `esirom_news_ingest_key` (same value as NEWS_INGEST_KEY on the backend).
  * Nothing is public: there is no front-end endpoint here.
  */
@@ -81,6 +84,7 @@ function esirom_news_relay_run() {
         'per_page' => 40,
         'orderby' => 'date',
         'order' => 'desc',
+        'categories' => preg_replace('/[^0-9,]/', '', (string) get_option('esirom_news_category_ids', '12')) ?: '12',
         'categories_exclude' => '6,7',
         '_embed' => 'wp:featuredmedia,wp:term',
         '_fields' => 'id,date,date_gmt,link,title,excerpt,categories,_links,_embedded',

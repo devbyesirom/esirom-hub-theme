@@ -59,7 +59,7 @@ $dashboard_url = esc_url(esirom_hub_page_url('dashboard'));
             <div class="flex items-center justify-between gap-4 flex-wrap">
                 <div class="min-w-0">
                     <h1 class="hub-page-title">Latest News</h1>
-                    <p class="hub-page-subtitle">What is moving in Jamaican business and marketing, from the Esirom blog.</p>
+                    <p class="hub-page-subtitle">Online marketing news from the Esirom blog.</p>
                 </div>
                 <div class="flex items-center gap-2"><?php esirom_hub_account_menu(); ?></div>
             </div>
@@ -84,7 +84,7 @@ $dashboard_url = esc_url(esirom_hub_page_url('dashboard'));
                 </div>
                 <div x-show="!loading && !error && posts.length === 0" x-cloak class="hub-card p-8 text-center max-w-lg mx-auto">
                     <p class="hub-empty__title">No stories to show yet</p>
-                    <p class="hub-empty__text mt-1">New Latest News posts from esirom.com appear here within about half an hour of going live.</p>
+                    <p class="hub-empty__text mt-1">New Online Marketing posts from esirom.com appear here within about half an hour of going live.</p>
                     <a href="https://esirom.com/latest-news/" target="_blank" rel="noopener" class="hub-btn hub-btn--secondary mt-4">Open Latest News on esirom.com</a>
                 </div>
                 <div x-show="!loading && !error" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">

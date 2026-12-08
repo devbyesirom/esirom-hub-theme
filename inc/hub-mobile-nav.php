@@ -29,6 +29,7 @@ $hub_progress_url = esc_url(esirom_hub_page_url('progress'));
 $hub_vault_url = esc_url(esirom_hub_page_url('password-vault'));
 $hub_news_url = esc_url(esirom_hub_page_url('news'));
 $hub_admin_url = esc_url(esirom_hub_page_url('admin'));
+$hub_home_url = esc_url(esirom_hub_page_url('home'));
 
 $hub_staff_show = esirom_hub_staff_nav_show_attr();
 $hub_client_show = esirom_hub_client_nav_show_attr();
@@ -50,7 +51,7 @@ $hub_current = function ($key) use ($hub_tab_is_active) {
 };
 
 $hub_more_active = in_array($hub_mobile_active, [
-    'overview', 'messages', 'event_coverage', 'password_vault', 'website_projects',
+    'home', 'overview', 'messages', 'event_coverage', 'password_vault', 'website_projects',
     'inventory', 'ads', 'ai_studio', 'admin', 'content_calendar', 'news'
 ], true);
 
@@ -65,6 +66,7 @@ esirom_hub_client_nav_bootstrap();
 
 // Icon set (Heroicons outline, 24px)
 $hub_icons = array(
+    'home'      => 'M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25',
     'content'   => 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10',
     'insights'  => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',
     'reports'   => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
@@ -194,6 +196,7 @@ $hub_icon = function ($name) use ($hub_icons) {
 
             <!-- Client more links -->
             <div <?php echo $hub_client_show; ?> class="py-1">
+                <a href="<?php echo $hub_home_url; ?>" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('home'); ?> Home</a>
                 <a href="<?php echo $hub_calendar_url; ?>" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('calendar'); ?> Content Calendar</a>
                 <a href="<?php echo $hub_dashboard_url; ?>#event-coverage" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('events'); ?> Event Coverage</a>
                 <a href="<?php echo $hub_news_url; ?>" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('news'); ?> Latest News</a>
@@ -203,6 +206,7 @@ $hub_icon = function ($name) use ($hub_icons) {
 
             <!-- Staff more links -->
             <div <?php echo $hub_staff_show; ?> class="py-1">
+                <a href="<?php echo $hub_home_url; ?>" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('home'); ?> Home</a>
                 <a href="<?php echo $hub_overview_url; ?>" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('overview'); ?> Agency Overview</a>
                 <a href="<?php echo $hub_messages_url; ?>" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('messages'); ?> Messages</a>
                 <a href="<?php echo $hub_dashboard_url; ?>#content-calendar" @click="moreOpen = false" class="hub-sheet-link"><?php echo $hub_icon('posts'); ?> Published Posts</a>

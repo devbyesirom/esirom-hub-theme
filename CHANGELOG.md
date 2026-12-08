@@ -5,6 +5,15 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-08
+
+Needs backend 1.10.0.
+
+- **Home**: new landing page after sign-in for every role, with a card for each Hub section (icon, name, one line on what it is for). Cards follow the sidebar rules, so clients, reps and admins only see what their sidebar shows. Home sits at the top of the sidebar and the mobile "More" sheet, and the logo links to it.
+- **Sign-in returns you to the page you asked for**: a Hub link opened while signed out (or when the session expired) goes back to that page after sign-in; `?redirect=` / `?next=` work too (same-site paths only). Otherwise everyone lands on Home.
+- **Latest News** shows only esirom.com's Online Marketing posts (category 12; the `esirom_news_category_ids` option can change it). The relay asks esirom.com for that category only.
+- **End of Year report** (Reports › End of Year): admins and reps build a full-year report for the selected brand on demand. It is saved as a draft and goes through the same review → approve → publish steps. The web report shows yearly totals, month-by-month charts and table (views, accounts reached, interactions, rate, posts; months Meta cannot provide are marked), top posts of the year, followers today and how it is measured. Publishing it sends no email.
+
 ## [2.3.95] - 2026-12-08
 
 Needs backend 1.9.7.
