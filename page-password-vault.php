@@ -70,8 +70,12 @@ $vault_url = esc_url(esirom_hub_page_url('password-vault'));
                     <?php esirom_hub_account_menu(); ?>
                 </div>
             </div>
-            <div class="mt-3">
-                <input type="search" x-model="search" @input.debounce.300ms="loadGrouped()" placeholder="Search brands, usernames, or platforms…" class="hub-input" aria-label="Search the vault">
+            <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input type="search" x-model="search" @input.debounce.300ms="loadGrouped()" placeholder="Search brands, usernames, or platforms…" class="hub-input flex-1" aria-label="Search the vault">
+                <label x-show="isAdmin" x-cloak class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                    <input type="checkbox" x-model="showArchivedBrands" @change="loadGrouped()" class="rounded">
+                    Show archived brands
+                </label>
             </div>
         </header>
 
@@ -92,6 +96,7 @@ $vault_url = esc_url(esirom_hub_page_url('password-vault'));
                                 <svg class="w-5 h-5 text-gray-400 shrink-0 transition-transform" :class="expanded[groupKey('vault', group.key)] ? 'rotate-90' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                                 <span class="font-semibold text-gray-900 dark:text-white truncate" x-text="group.label"></span>
                                 <span class="px-2 py-0.5 text-xs rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300" x-text="group.accounts.length"></span>
+                                <span x-show="(group.accounts || []).some(a => a.clientArchived)" class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Brand archived</span>
                             </button>
                             <button type="button" x-show="isAdmin" @click="deleteGroup(group)" class="shrink-0 px-2.5 py-1 text-[11px] font-semibold text-red-600 border border-red-200 dark:border-red-900/50 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">Delete</button>
                         </div>
@@ -102,15 +107,21 @@ $vault_url = esc_url(esirom_hub_page_url('password-vault'));
                                         <p class="font-medium text-sm text-gray-900 dark:text-white" x-text="account.accountName"></p>
                                         <p class="text-xs text-gray-500 mt-0.5" x-text="account.platform || formatCategory(account.category)"></p>
                                     </div>
-                                    <div class="flex items-center gap-2 min-w-0 sm:w-56">
-                                        <code class="flex-1 truncate text-xs font-mono text-gray-700 dark:text-gray-200" x-text="account.username || 'No username'"></code>
-                                        <button type="button" x-show="account.username" @click="copy(account.username)" class="px-2 py-1 text-[11px] bg-gray-100 dark:bg-gray-700 rounded-lg">Copy</button>
+                                    <div class="min-w-0 sm:w-60">
+                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-0.5">Username</p>
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <code class="flex-1 truncate text-xs font-mono text-gray-700 dark:text-gray-200" x-text="account.username || 'No username'"></code>
+                                            <button type="button" x-show="account.username" @click="copy(account.username, 'Username copied')" :aria-label="'Copy username for ' + account.accountName" class="shrink-0 px-2 py-1 text-[11px] bg-gray-100 dark:bg-gray-700 rounded-lg whitespace-nowrap">Copy username</button>
+                                        </div>
                                     </div>
-                                    <div class="flex items-center gap-2 sm:w-72">
-                                        <code class="flex-1 truncate text-xs font-mono text-gray-900 dark:text-white" x-text="account.passwordVisible ? (account.secret || 'No password saved') : '••••••••'"></code>
-                                        <button type="button" @click="revealAccount(account)" class="px-2 py-1 text-[11px] bg-gray-100 dark:bg-gray-700 rounded-lg" x-text="account.passwordVisible ? 'Hide' : 'Reveal'"></button>
-                                        <button type="button" @click="copyPassword(account)" class="px-2 py-1 text-[11px] bg-indigo-600 text-white rounded-lg">Copy</button>
-                                        <button type="button" x-show="isStaff" @click="editAccount(account)" class="px-2 py-1 text-[11px] border border-gray-300 dark:border-gray-600 rounded-lg">Edit</button>
+                                    <div class="min-w-0 sm:w-80">
+                                        <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-0.5">Password</p>
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <code class="flex-1 truncate text-xs font-mono text-gray-900 dark:text-white" x-text="account.passwordVisible ? (account.secret || 'No password saved') : '••••••••'"></code>
+                                            <button type="button" @click="revealAccount(account)" class="shrink-0 px-2 py-1 text-[11px] bg-gray-100 dark:bg-gray-700 rounded-lg" x-text="account.passwordVisible ? 'Hide' : 'Show'"></button>
+                                            <button type="button" @click="copyPassword(account)" :aria-label="'Copy password for ' + account.accountName" class="shrink-0 px-2 py-1 text-[11px] bg-indigo-600 text-white rounded-lg whitespace-nowrap">Copy password</button>
+                                            <button type="button" x-show="isStaff" @click="editAccount(account)" class="shrink-0 px-2 py-1 text-[11px] border border-gray-300 dark:border-gray-600 rounded-lg">Edit</button>
+                                        </div>
                                     </div>
                                 </div>
                             </template>
@@ -140,22 +151,22 @@ $vault_url = esc_url(esirom_hub_page_url('password-vault'));
                         <p class="text-xs text-gray-500 mb-1">Username</p>
                         <div class="flex gap-2">
                             <code class="flex-1 px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm break-all" x-text="selected.username || '—'"></code>
-                            <button x-show="selected.username" @click="copy(selected.username)" class="px-3 py-2 text-xs bg-gray-100 dark:bg-gray-700 rounded-lg">Copy</button>
+                            <button x-show="selected.username" @click="copy(selected.username, 'Username copied')" class="px-3 py-2 text-xs bg-gray-100 dark:bg-gray-700 rounded-lg whitespace-nowrap">Copy username</button>
                         </div>
                     </div>
                     <div>
                         <p class="text-xs text-gray-500 mb-1">Password</p>
                         <div class="flex gap-2">
                             <code class="flex-1 px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm font-mono break-all" x-text="showPassword ? (selected.password || 'No password saved') : '••••••••••••'"></code>
-                            <button @click="showPassword = !showPassword" class="px-3 py-2 text-xs bg-gray-100 dark:bg-gray-700 rounded-lg" x-text="showPassword ? 'Hide' : 'Reveal'"></button>
-                            <button x-show="selected.password" @click="copy(selected.password)" class="px-3 py-2 text-xs bg-indigo-600 text-white rounded-lg">Copy</button>
+                            <button @click="showPassword = !showPassword" class="px-3 py-2 text-xs bg-gray-100 dark:bg-gray-700 rounded-lg" x-text="showPassword ? 'Hide' : 'Show'"></button>
+                            <button x-show="selected.password" @click="copy(selected.password, 'Password copied')" class="px-3 py-2 text-xs bg-indigo-600 text-white rounded-lg whitespace-nowrap">Copy password</button>
                         </div>
                     </div>
                     <div x-show="selected.twoFactorNotes">
                         <p class="text-xs text-gray-500 mb-1">2FA / Recovery Codes</p>
                         <div class="flex gap-2">
                             <pre class="flex-1 px-3 py-2 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm whitespace-pre-wrap" x-text="selected.twoFactorNotes"></pre>
-                            <button @click="copy(selected.twoFactorNotes)" class="px-3 py-2 text-xs bg-gray-100 dark:bg-gray-700 rounded-lg shrink-0">Copy</button>
+                            <button @click="copy(selected.twoFactorNotes, '2FA notes copied')" class="px-3 py-2 text-xs bg-gray-100 dark:bg-gray-700 rounded-lg shrink-0 whitespace-nowrap">Copy codes</button>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -281,6 +292,7 @@ function passwordVaultApp() {
         expanded: {},
         search: '',
                 statusFilter: '',
+                showArchivedBrands: false,
         vaultSectionFilter: '',
         categoryFilter: '',
         overdueCount: 0,
@@ -345,6 +357,7 @@ function passwordVaultApp() {
         queryParams() {
             const params = new URLSearchParams();
             if (this.search) params.append('search', this.search);
+            if (this.showArchivedBrands && this.user?.role === 'admin') params.append('includeArchivedBrands', '1');
             if (this.statusFilter) params.append('status', this.statusFilter);
             if (this.vaultSectionFilter) params.append('vaultSection', this.vaultSectionFilter);
             if (this.categoryFilter) params.append('category', this.categoryFilter);
@@ -808,7 +821,7 @@ function passwordVaultApp() {
                 this.notify('No password is saved for this login', 'error');
                 return;
             }
-            await this.copy(password);
+            await this.copy(password, 'Password copied');
         },
 
         async viewAccount(account) {
@@ -892,8 +905,8 @@ function passwordVaultApp() {
             else this.notify(data.message || 'Import failed', 'error');
         },
 
-        async copy(value) {
-            try { await navigator.clipboard.writeText(String(value)); this.notify('Copied', 'success'); }
+        async copy(value, label = 'Copied') {
+            try { await navigator.clipboard.writeText(String(value)); this.notify(label, 'success'); }
             catch (e) { this.notify('Copy failed', 'error'); }
         },
 

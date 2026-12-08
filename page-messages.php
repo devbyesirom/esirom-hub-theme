@@ -143,6 +143,11 @@ $admin_url = esc_url(esirom_hub_page_url('admin'));
                 <div class="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
             </div>
 
+            <div x-show="!loading && dmsLoading" x-cloak class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400" role="status">
+                <span class="w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></span>
+                <span>Loading DMs from Facebook and Instagram…</span>
+            </div>
+
             <div x-show="!loading && selectedClient && filteredThreads.length === 0" x-cloak class="bg-white dark:bg-gray-800 rounded-xl border dark:border-gray-700 p-10 text-center">
                 <p class="text-gray-600 dark:text-gray-400 text-sm">Nothing here with these filters.</p>
                 <p class="text-xs text-gray-500 mt-2" x-show="f.channel !== 'instagram'">DMs and comments appear here once Messenger or Instagram messaging is connected and active.</p>
@@ -370,6 +375,7 @@ function messagesApp() {
         activeThread: null,
         threadMessages: [],
         threadLoading: false,
+        dmsLoading: false,
         threadError: null,
         replyText: '',
         sending: false,
@@ -454,14 +460,17 @@ function messagesApp() {
                 }
                 // Staff-only page: derive the view mode from the verified role; a super admin previewing as client falls back to admin.
                 this.viewMode = window.HubAuth.applyViewMode(window.HubAuth.readStoredViewMode() === 'client' ? 'admin' : undefined);
-                await this.loadAiStatus();
+                // Show the page as soon as the session is verified; brands and the inbox load inside it
+                // (the inbox can take a while when Meta is slow, which used to leave "Loading…" up).
+                this.authChecked = true;
+                this.loadAiStatus();
                 await this.loadClients();
                 const saved = localStorage.getItem('selectedClientId') || localStorage.getItem('hubSelectedClientId');
                 if (saved && this.clients.some(c => c._id === saved)) {
                     const client = this.clients.find(c => c._id === saved);
-                    await this.selectClient(client);
+                    this.selectClient(client);
                 } else if (this.clients.length === 1) {
-                    await this.selectClient(this.clients[0]);
+                    this.selectClient(this.clients[0]);
                 }
             } catch (e) {
                 if (e && e.message === 'auth') {
@@ -504,27 +513,41 @@ function messagesApp() {
 
         async loadMessages(refresh = false) {
             if (!this.selectedClient) return;
+            const clientId = this.selectedClient;
+            const run = (this._inboxRun = (this._inboxRun || 0) + 1);
             this.loading = true;
+            this.dmsLoading = true;
             this.errors = null;
-            try {
-                const res = await fetch(`${API_URL}/inbox/${this.selectedClient}?status=all${refresh ? '&refresh=1' : ''}`, { headers: this.headers() });
-                const data = await res.json();
-                if (data.success) {
-                    this.threads = data.items || [];
-                    this.errors = data.errors;
-                    this.filterThreads();
-                    if (this.activeThread) {
-                        const fresh = this.threads.find(t => t.key === this.activeThread.key);
-                        if (fresh) Object.assign(this.activeThread, fresh);
+            if (!refresh) { this.threads = []; this.filterThreads(); }
+            // Comments come from the Hub's own store and are quick; DMs come live from Meta and can
+            // be slow. Load both at once and show whichever arrives first.
+            const part = async (type) => {
+                try {
+                    const res = await fetch(`${API_URL}/inbox/${clientId}?status=all&type=${type}${refresh ? '&refresh=1' : ''}`, { headers: this.headers() });
+                    const data = await res.json();
+                    if (run !== this._inboxRun) return;
+                    if (data.success) {
+                        const keep = this.threads.filter(t => t.type !== type);
+                        this.threads = keep.concat(data.items || []).sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0));
+                        if (data.errors) this.errors = Object.assign({}, this.errors || {}, data.errors);
+                        this.filterThreads();
+                        if (this.activeThread) {
+                            const fresh = this.threads.find(t => t.key === this.activeThread.key);
+                            if (fresh) Object.assign(this.activeThread, fresh);
+                        }
+                    } else {
+                        this.errors = Object.assign({}, this.errors || {}, { [`inbox_${type}`]: data.message || 'Could not load the inbox' });
                     }
-                } else {
-                    this.errors = { inbox: data.message || 'Could not load the inbox' };
+                } catch (e) {
+                    if (run === this._inboxRun) this.errors = Object.assign({}, this.errors || {}, { [`inbox_${type}`]: type === 'dm' ? 'Could not load DMs' : 'Could not load comments' });
+                } finally {
+                    if (run === this._inboxRun) {
+                        this.loading = false;
+                        if (type === 'dm') this.dmsLoading = false;
+                    }
                 }
-            } catch (e) {
-                this.errors = { inbox: 'Could not load the inbox' };
-            } finally {
-                this.loading = false;
-            }
+            };
+            await Promise.all([part('comment'), part('dm')]);
         },
 
         async loadInboxMeta() {
@@ -563,7 +586,7 @@ function messagesApp() {
         },
 
         errorLabel(k) {
-            return ({ facebook_dm: 'Messenger', instagram_dm: 'Instagram DMs', facebook_comments: 'Facebook comments', instagram_comments: 'Instagram comments', inbox: 'Inbox' })[k] || k;
+            return ({ facebook_dm: 'Messenger', instagram_dm: 'Instagram DMs', facebook_comments: 'Facebook comments', instagram_comments: 'Instagram comments', inbox: 'Inbox', inbox_dm: 'DMs', inbox_comment: 'Comments' })[k] || k;
         },
 
         assigneeName(id) {
