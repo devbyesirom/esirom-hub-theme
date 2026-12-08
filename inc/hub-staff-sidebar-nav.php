@@ -4,7 +4,7 @@
  * Grouped into collapsible sections to save vertical space.
  *
  * Expects:
- *   $hub_nav_active   string  workflow|overview|password_vault|insights|reports|event_coverage|published_posts|content_calendar|messages|ads|ai_studio|progress|inventory|website_projects
+ *   $hub_nav_active   string  home|workflow|overview|password_vault|insights|reports|event_coverage|published_posts|content_calendar|messages|ads|ai_studio|progress|inventory|website_projects
  *   $hub_nav_context  string  site|dashboard
  *   $hub_nav_alpine_labels bool
  */
@@ -17,6 +17,7 @@ $hub_nav_active = isset($hub_nav_active) ? $hub_nav_active : '';
 $hub_nav_context = isset($hub_nav_context) ? $hub_nav_context : 'site';
 $hub_nav_alpine_labels = !empty($hub_nav_alpine_labels);
 
+$hub_home_url = esc_url(esirom_hub_page_url('home'));
 $hub_dashboard_url = esc_url(esirom_hub_page_url('dashboard'));
 $hub_workflow_url = esc_url(esirom_hub_page_url('workflow'));
 $hub_overview_url = esc_url(esirom_hub_page_url('overview'));
@@ -68,6 +69,14 @@ $hub_view_class = function ($view) {
 ?>
 
 <div <?php echo $hub_staff_show; ?> class="space-y-3">
+
+    <!-- ── Home ─────────────────────────────────────────────────────────── -->
+    <div class="space-y-0.5">
+        <a href="<?php echo $hub_home_url; ?>" class="<?php echo esc_attr($hub_item_class('home')); ?>"<?php echo $hub_current('home'); ?>>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg>
+            <span class="nav-text"<?php echo $hub_label_attrs; ?>>Home</span>
+        </a>
+    </div>
 
     <!-- ── Workflow ─────────────────────────────────────────────────────── -->
     <div x-data="{ open: <?php echo $hub_group_init_open('hubNav_workflow', ['workflow', 'overview', 'password_vault', 'website_projects']); ?> }"

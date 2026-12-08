@@ -16,6 +16,7 @@ show_admin_bar(false);
 
 $register_url = esirom_hub_page_url('register');
 $workflow_url = esirom_hub_page_url('workflow');
+$home_url = esirom_hub_page_url('home');
 $privacy_url = esirom_hub_page_url('privacy');
 ?>
 <!DOCTYPE html>
@@ -251,6 +252,7 @@ $privacy_url = esirom_hub_page_url('privacy');
     <script>
         const API_URL = typeof ESIROM_API_URL !== 'undefined' ? ESIROM_API_URL : 'https://esirom-hub-backend-production.up.railway.app/api';
         const WORKFLOW_URL = <?php echo wp_json_encode(esc_url_raw($workflow_url)); ?>;
+        const HOME_URL = <?php echo wp_json_encode(esc_url_raw($home_url)); ?>;
 
         const loginForm = document.getElementById('loginForm');
         const emailInput = document.getElementById('email');
@@ -296,10 +298,11 @@ $privacy_url = esirom_hub_page_url('privacy');
             btnSpinner.classList.toggle('hidden', !busy);
         }
 
-        // Clients land on the Content Bank; staff on the Workflow dashboard.
+        // Everyone lands on Home, unless they were sent here from a Hub page they asked for
+        // (a deep link opened while signed out, an expired session, or ?next= / ?redirect=).
         function redirectAfterLogin(user) {
-            const isStaff = user && (user.role === 'admin' || user.role === 'brand_rep');
-            window.location.href = isStaff ? WORKFLOW_URL : WORKFLOW_URL + (WORKFLOW_URL.includes('?') ? '&' : '?') + 'tab=contentBank';
+            const back = window.HubAuth && window.HubAuth.consumeReturnTo ? window.HubAuth.consumeReturnTo() : null;
+            window.location.href = back || HOME_URL || WORKFLOW_URL;
         }
 
         function clearSession() {
