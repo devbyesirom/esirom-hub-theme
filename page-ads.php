@@ -202,6 +202,7 @@ $admin_url = esc_url(esirom_hub_page_url('admin'));
                 <div x-show="!loading && boostSummary" class="rounded-xl border dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-xs text-gray-600 dark:text-gray-300 flex flex-wrap gap-x-4 gap-y-1">
                     <span><strong class="text-emerald-600" x-text="boostSummary?.running || 0"></strong> boost<span x-show="(boostSummary?.running || 0) !== 1">s</span> running now</span>
                     <span><strong x-text="boostSummary?.boosted || 0"></strong> of these posts have been boosted</span>
+                    <span x-show="(boostSummary?.metaBoosted || 0) > (boostSummary?.boosted || 0)">Meta shows <strong x-text="boostSummary?.metaBoosted"></strong> boosted post<span x-show="boostSummary?.metaBoosted !== 1">s</span> on this brand's Page in total; <span x-text="(boostSummary?.metaBoosted || 0) - (boostSummary?.boosted || 0)"></span> <span x-text="((boostSummary?.metaBoosted || 0) - (boostSummary?.boosted || 0)) === 1 ? 'is an older post' : 'are older posts'"></span> not listed here.</span>
                     <span class="text-gray-400">From Meta, refreshed every few minutes</span>
                 </div>
 

@@ -5,6 +5,12 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.95] - 2026-12-08
+
+Needs backend 1.9.7.
+
+- **Ads:** the boost summary now also says how many posts Meta reports as boosted in total, including older posts that are not in the Hub's list.
+
 ## [2.3.94] - 2026-12-08
 
 Needs backend 1.9.6.
