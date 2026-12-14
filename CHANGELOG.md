@@ -5,6 +5,12 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-14
+
+Needs backend 1.11.0.
+
+- **Workflow › Production**: an **Add client** button for admins and for staff given the new per-user permission "can add Multimedia clients". It adds a Multimedia client (client name and company name) with no social accounts and no contact email. Nothing else changes for other users.
+
 ## [2.4.0] - 2026-12-08
 
 Needs backend 1.10.0.
