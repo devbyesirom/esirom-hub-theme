@@ -794,6 +794,10 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                 </template>
                             </select>
                         </div>
+                        <button x-show="canAddMultimediaClients()" x-cloak @click="openMultimediaClientModal()" class="px-4 py-2 border border-amber-300 bg-amber-50 text-amber-800 rounded-lg hover:bg-amber-100 flex items-center gap-2 text-sm font-medium dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-700">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+                            Add client
+                        </button>
                         <button @click="openProductionModal()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 flex items-center gap-2 text-sm font-medium">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                             New Production
@@ -2313,6 +2317,34 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
         </div>
 
         <!-- Create/Edit Production Modal -->
+    <!-- Add Multimedia client modal -->
+    <div x-show="showMultimediaClientModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="showMultimediaClientModal = false" @keydown.escape.window="showMultimediaClientModal = false">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md">
+            <div class="px-6 py-4 border-b dark:border-gray-700 flex items-center justify-between">
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">Add Multimedia client</h2>
+                <button type="button" @click="showMultimediaClientModal = false" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="Close">
+                    <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form @submit.prevent="saveMultimediaClient()" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Client name <span class="text-red-500">*</span></label>
+                    <input type="text" x-model="multimediaClientForm.name" required maxlength="120" placeholder="e.g. MOJ" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Company name</label>
+                    <input type="text" x-model="multimediaClientForm.companyName" maxlength="200" placeholder="e.g. Ministry of Justice" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                </div>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Saved as a Multimedia client, with no social accounts and no contact email. It will appear in the Production client list.</p>
+                <p x-show="multimediaClientError" class="text-sm text-red-600 dark:text-red-400" x-text="multimediaClientError"></p>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="showMultimediaClientModal = false" class="px-4 py-2 border rounded-lg text-sm dark:border-gray-600 dark:text-gray-200">Cancel</button>
+                    <button type="submit" :disabled="multimediaClientSaving" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50" x-text="multimediaClientSaving ? 'Saving…' : 'Add client'"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
         <div x-show="showProductionModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto">
             <div class="flex items-center justify-center min-h-screen px-4 py-8">
                 <div class="fixed inset-0 bg-black/60" @click="showProductionModal = false"></div>
@@ -3517,6 +3549,40 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                 },
                 productions: [],
                 productionStatusFilter: '',
+                showMultimediaClientModal: false,
+                multimediaClientSaving: false,
+                multimediaClientError: '',
+                multimediaClientForm: { name: '', companyName: '' },
+                canAddMultimediaClients() {
+                    const u = (window.HubAuth && window.HubAuth.getUser && window.HubAuth.getUser()) || this.user;
+                    return !!u && (u.role === 'admin' || (u.role === 'brand_rep' && u.canAddMultimediaClients === true));
+                },
+                openMultimediaClientModal() {
+                    this.multimediaClientForm = { name: '', companyName: '' };
+                    this.multimediaClientError = '';
+                    this.showMultimediaClientModal = true;
+                },
+                async saveMultimediaClient() {
+                    const name = (this.multimediaClientForm.name || '').trim();
+                    if (!name) { this.multimediaClientError = 'Enter the client name.'; return; }
+                    this.multimediaClientSaving = true; this.multimediaClientError = '';
+                    try {
+                        const res = await fetch(`${API_URL}/clients/multimedia`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+                            body: JSON.stringify({ name, companyName: (this.multimediaClientForm.companyName || '').trim() })
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data.success) throw new Error(data.message || 'Could not add the client.');
+                        const c = data.data;
+                        if (c && !this.clients.some((x) => String(x._id) === String(c._id))) this.clients = [...this.clients, c];
+                        if (this.showProductionModal && this.productionForm) this.productionForm.clientId = String(c._id);
+                        this.showMultimediaClientModal = false;
+                        if (this.showToast) this.showToast(`${c.brandName || c.name} added as a Multimedia client.`, 'success');
+                    } catch (e) {
+                        this.multimediaClientError = e.message;
+                    } finally { this.multimediaClientSaving = false; }
+                },
                 productionClientFilter: '',
                 productionTypeFilter: '',
                 productionSearch: '',
