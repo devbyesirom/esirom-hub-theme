@@ -82,6 +82,7 @@ show_admin_bar(false);
                 <div class="hub-segmented w-max mb-2" role="tablist" aria-label="Admin sections">
                     <button type="button" role="tab" @click="activeTab = 'users'" :aria-selected="activeTab === 'users'" :class="activeTab === 'users' ? 'is-active' : ''" class="hub-segmented__item">Users</button>
                     <button type="button" role="tab" @click="activeTab = 'pending'" :aria-selected="activeTab === 'pending'" :class="activeTab === 'pending' ? 'is-active' : ''" class="hub-segmented__item">Pending <span x-show="pendingUsers.length" class="ml-1 hub-badge hub-badge--danger" x-text="pendingUsers.length"></span></button>
+                    <button type="button" role="tab" @click="openInvitesTab()" :aria-selected="activeTab === 'invites'" :class="activeTab === 'invites' ? 'is-active' : ''" class="hub-segmented__item">Invites</button>
                     <button type="button" role="tab" @click="activeTab = 'clients'" :aria-selected="activeTab === 'clients'" :class="activeTab === 'clients' ? 'is-active' : ''" class="hub-segmented__item">Clients</button>
                     <button type="button" role="tab" @click="openEmailsTab()" :aria-selected="activeTab === 'emails'" :class="activeTab === 'emails' ? 'is-active' : ''" class="hub-segmented__item">Emails</button>
                     <button type="button" role="tab" @click="activeTab = 'import'" :aria-selected="activeTab === 'import'" :class="activeTab === 'import' ? 'is-active' : ''" class="hub-segmented__item">Import</button>
@@ -102,6 +103,11 @@ show_admin_bar(false);
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     <span class="nav-text">Pending Users</span>
                     <span x-show="pendingUsers.length > 0" class="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full h-4 min-w-[1rem] px-1 flex items-center justify-center" x-text="pendingUsers.length"></span>
+                </a>
+                <a @click.prevent="openInvitesTab()" href="#" :class="activeTab === 'invites' ? 'is-active' : ''" :aria-current="activeTab === 'invites' ? 'page' : null" class="hub-nav-link relative">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z" /></svg>
+                    <span class="nav-text">Invite Clients</span>
+                    <span x-show="inviteCount('pending') > 0" class="ml-auto bg-indigo-500 text-white text-[10px] font-bold rounded-full h-4 min-w-[1rem] px-1 flex items-center justify-center" x-text="inviteCount('pending')"></span>
                 </a>
                 <a @click.prevent="activeTab = 'clients'" href="#" :class="activeTab === 'clients' ? 'is-active' : ''" :aria-current="activeTab === 'clients' ? 'page' : null" class="hub-nav-link">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.25c0 1.094-.787 2.036-1.872 2.18-2.087.277-4.216.42-6.378.42s-4.291-.143-6.378-.42c-1.085-.144-1.872-1.086-1.872-2.18v-4.25m16.5 0a2.18 2.18 0 00.75-1.661V8.706c0-1.081-.768-2.015-1.837-2.175a48.114 48.114 0 00-3.413-.387m4.5 8.006c-.194.165-.42.295-.673.38A23.978 23.978 0 0112 15.75c-2.648 0-5.195-.429-7.577-1.22a2.016 2.016 0 01-.673-.38m0 0A2.18 2.18 0 013 12.489V8.706c0-1.081.768-2.015 1.837-2.175a48.111 48.111 0 013.413-.387m7.5 0V5.25A2.25 2.25 0 0013.5 3h-3a2.25 2.25 0 00-2.25 2.25v.894m7.5 0a48.667 48.667 0 00-7.5 0M12 12.75h.008v.008H12v-.008z" /></svg>
@@ -270,6 +276,136 @@ show_admin_bar(false);
                                     <td class="whitespace-nowrap font-medium space-x-3">
                                         <button @click="approveUser(user)" class="text-emerald-600 hover:text-emerald-800">Approve</button>
                                         <button @click="rejectUser(user)" class="text-red-600 hover:text-red-800">Reject</button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Invites Tab -->
+            <div x-show="activeTab === 'invites'" x-cloak class="w-full space-y-4">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="admin-stat">
+                        <p class="admin-stat-value" x-text="inviteCount('pending')"></p>
+                        <p class="admin-stat-label">Pending</p>
+                    </div>
+                    <div class="admin-stat">
+                        <p class="admin-stat-value" x-text="inviteCount('accepted')"></p>
+                        <p class="admin-stat-label">Accepted</p>
+                    </div>
+                    <div class="admin-stat">
+                        <p class="admin-stat-value" :class="inviteCount('expired') ? 'text-amber-700' : ''" x-text="inviteCount('expired')"></p>
+                        <p class="admin-stat-label">Expired</p>
+                    </div>
+                    <div class="admin-stat flex items-center">
+                        <p class="text-xs text-gray-500 leading-relaxed">Invited people set their own password and go straight into the chosen clients. Links work once and expire after 7 days.</p>
+                    </div>
+                </div>
+
+                <div class="admin-card p-5">
+                    <h3 class="text-base font-semibold text-gray-900">Invite a client user</h3>
+                    <p class="text-xs text-gray-500 mt-1 mb-4">Nothing is emailed until you press <strong>Send invite</strong>. If the email already has a client account, the clients are added to it and they get a short "new access" email instead.</p>
+                    <form @submit.prevent="sendInvite()" class="space-y-4" novalidate>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label for="inviteFirstName" class="hub-label">First name</label>
+                                <input id="inviteFirstName" type="text" maxlength="60" x-model="inviteForm.firstName" class="hub-input" autocomplete="off" required>
+                            </div>
+                            <div>
+                                <label for="inviteLastName" class="hub-label">Last name</label>
+                                <input id="inviteLastName" type="text" maxlength="60" x-model="inviteForm.lastName" class="hub-input" autocomplete="off" required>
+                            </div>
+                            <div>
+                                <label for="inviteEmail" class="hub-label">Email</label>
+                                <input id="inviteEmail" type="email" maxlength="200" x-model="inviteForm.email" class="hub-input" autocomplete="off" required>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-end justify-between gap-2 mb-1.5">
+                                <label for="inviteClientSearch" class="hub-label !mb-0">Clients <span class="font-normal text-gray-500" x-text="'(' + inviteForm.clientIds.length + ' selected)'"></span></label>
+                                <input id="inviteClientSearch" type="search" x-model="inviteClientSearch" placeholder="Search clients" class="hub-input !w-full sm:!w-56 !py-1.5 text-sm">
+                            </div>
+                            <div class="border border-gray-200 rounded-lg max-h-56 overflow-y-auto divide-y divide-gray-100">
+                                <template x-for="client in inviteClientOptions()" :key="client._id">
+                                    <label class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-gray-50 cursor-pointer">
+                                        <input type="checkbox" class="rounded border-gray-300 text-indigo-600" :value="client._id" x-model="inviteForm.clientIds">
+                                        <span class="text-gray-900" x-text="client.brandName"></span>
+                                        <span x-show="client.companyName && client.companyName !== client.brandName" class="text-xs text-gray-400 truncate" x-text="client.companyName"></span>
+                                    </label>
+                                </template>
+                                <p x-show="inviteClientOptions().length === 0" class="px-3 py-4 text-sm text-gray-400">No active clients match.</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button type="submit" class="admin-btn-primary" :disabled="inviteSending" :class="inviteSending ? 'opacity-60 cursor-wait' : ''">
+                                <span x-text="inviteSending ? 'Sending…' : 'Send invite'"></span>
+                            </button>
+                            <button type="button" class="admin-btn-secondary" @click="resetInviteForm()" :disabled="inviteSending">Clear</button>
+                            <p x-show="inviteError" class="text-sm text-red-600" x-text="inviteError"></p>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="admin-card overflow-x-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+                        <h3 class="text-sm font-semibold text-gray-900">Invites</h3>
+                        <div class="flex items-center gap-2">
+                            <select x-model="inviteFilter" class="hub-input !w-auto !py-1.5 text-sm" aria-label="Filter invites">
+                                <option value="all">All</option>
+                                <option value="pending">Pending</option>
+                                <option value="expired">Expired</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                            <button type="button" class="admin-btn-secondary" @click="loadInvites()" :disabled="invitesLoading">Refresh</button>
+                        </div>
+                    </div>
+                    <table class="admin-table min-w-full divide-y divide-gray-100 mt-3">
+                        <thead>
+                            <tr>
+                                <th>Person</th>
+                                <th>Clients</th>
+                                <th>Status</th>
+                                <th>Sent</th>
+                                <th>Expires</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template x-if="filteredInvites().length === 0">
+                                <tr>
+                                    <td colspan="6" class="px-6 py-10 text-center text-gray-400">
+                                        <p class="font-medium text-gray-500" x-text="invitesLoading ? 'Loading invites…' : 'No invites yet'"></p>
+                                    </td>
+                                </tr>
+                            </template>
+                            <template x-for="inv in filteredInvites()" :key="inv._id">
+                                <tr>
+                                    <td class="whitespace-nowrap">
+                                        <div class="font-medium text-gray-900" x-text="inv.firstName + ' ' + inv.lastName"></div>
+                                        <div class="text-xs text-gray-500" x-text="inv.email"></div>
+                                    </td>
+                                    <td class="text-gray-700 max-w-xs" x-text="(inv.clients || []).map(c => c.brandName).filter(Boolean).join(', ') || '—'"></td>
+                                    <td class="whitespace-nowrap">
+                                        <span class="hub-badge" :class="inviteBadgeClass(inv)" x-text="inviteStatusLabel(inv)"></span>
+                                        <div x-show="inv.lastEmailOk === false" class="text-xs text-red-600 mt-1">Email failed</div>
+                                    </td>
+                                    <td class="whitespace-nowrap text-gray-500">
+                                        <span x-text="inviteDate(inv.lastSentAt || inv.createdAt)"></span>
+                                        <span x-show="inv.sendCount > 1" class="text-xs" x-text="'(' + inv.sendCount + '×)'"></span>
+                                        <div x-show="inv.invitedBy" class="text-xs text-gray-400" x-text="inv.invitedBy ? 'by ' + inv.invitedBy.name : ''"></div>
+                                    </td>
+                                    <td class="whitespace-nowrap text-gray-500" x-text="inv.kind === 'new_user' && (inv.status === 'pending' || inv.status === 'expired') ? inviteDate(inv.expiresAt) : '—'"></td>
+                                    <td class="whitespace-nowrap font-medium space-x-3">
+                                        <template x-if="inv.kind === 'new_user' && (inv.status === 'pending' || inv.status === 'expired')">
+                                            <span class="space-x-3">
+                                                <button type="button" @click="resendInvite(inv)" :disabled="inviteBusyId === inv._id" class="text-indigo-600 hover:text-indigo-800">Resend</button>
+                                                <button type="button" @click="cancelInvite(inv)" :disabled="inviteBusyId === inv._id" class="text-red-600 hover:text-red-800">Cancel</button>
+                                            </span>
+                                        </template>
+                                        <span x-show="!(inv.kind === 'new_user' && (inv.status === 'pending' || inv.status === 'expired'))" class="text-gray-300">—</span>
                                     </td>
                                 </tr>
                             </template>
@@ -1836,6 +1972,15 @@ show_admin_bar(false);
                 user: {},
                 users: [],
                 pendingUsers: [],
+                invites: [],
+                invitesLoading: false,
+                invitesLoaded: false,
+                inviteForm: { firstName: '', lastName: '', email: '', clientIds: [] },
+                inviteClientSearch: '',
+                inviteSending: false,
+                inviteError: '',
+                inviteFilter: 'all',
+                inviteBusyId: null,
                 clients: [],
                 showPwModal: false,
                 pwCurrent: '', pwNew: '', pwConfirm: '', pwLoading: false, pwError: '', pwSuccess: '',
@@ -2048,6 +2193,7 @@ show_admin_bar(false);
                     const results = await Promise.allSettled([
                         this.loadUsers(),
                         this.loadPendingUsers(),
+                        this.loadInvites(),
                         this.loadClients()
                     ]);
                     const failed = results.filter(r => r.status === 'rejected');
@@ -2128,6 +2274,123 @@ show_admin_bar(false);
                     } catch (error) {
                         console.error('Error rejecting user:', error);
                         this.showToast('Error rejecting user', 'error');
+                    }
+                },
+
+                // ---- Invite client users (backend /invites) ----
+                openInvitesTab() {
+                    this.activeTab = 'invites';
+                    if (!this.invitesLoaded) this.loadInvites();
+                },
+
+                async loadInvites() {
+                    this.invitesLoading = true;
+                    try {
+                        const data = await this.api('/invites');
+                        this.invites = data.data || [];
+                        this.invitesLoaded = true;
+                    } catch (error) {
+                        this.showToast(error.message || 'Could not load invites', 'error');
+                    } finally {
+                        this.invitesLoading = false;
+                    }
+                },
+
+                inviteCount(status) {
+                    return (this.invites || []).filter(i => i.status === status).length;
+                },
+
+                filteredInvites() {
+                    if (this.inviteFilter === 'all') return this.invites || [];
+                    return (this.invites || []).filter(i => i.status === this.inviteFilter);
+                },
+
+                inviteClientOptions() {
+                    const q = (this.inviteClientSearch || '').trim().toLowerCase();
+                    return (this.clients || [])
+                        .filter(c => c.isActive !== false)
+                        .filter(c => !q || (c.brandName || '').toLowerCase().includes(q) || (c.companyName || '').toLowerCase().includes(q) || this.inviteForm.clientIds.includes(c._id))
+                        .slice()
+                        .sort((a, b) => (a.brandName || '').localeCompare(b.brandName || ''));
+                },
+
+                inviteStatusLabel(inv) {
+                    if (inv.kind === 'existing_user') return 'Added to account';
+                    return { pending: 'Pending', expired: 'Expired', accepted: 'Accepted', cancelled: 'Cancelled' }[inv.status] || inv.status;
+                },
+
+                inviteBadgeClass(inv) {
+                    return {
+                        pending: 'hub-badge--info',
+                        expired: 'hub-badge--warning',
+                        accepted: 'hub-badge--success',
+                        cancelled: ''
+                    }[inv.status] || '';
+                },
+
+                inviteDate(value) {
+                    if (!value) return '—';
+                    return new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+                },
+
+                resetInviteForm() {
+                    this.inviteForm = { firstName: '', lastName: '', email: '', clientIds: [] };
+                    this.inviteClientSearch = '';
+                    this.inviteError = '';
+                },
+
+                async sendInvite() {
+                    if (this.inviteSending) return;
+                    const f = this.inviteForm;
+                    const email = (f.email || '').trim();
+                    this.inviteError = '';
+                    if (!f.firstName.trim() || !f.lastName.trim()) { this.inviteError = 'Enter a first and last name.'; return; }
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { this.inviteError = 'Enter a valid email address.'; return; }
+                    if (!f.clientIds.length) { this.inviteError = 'Choose at least one client.'; return; }
+                    const names = (this.clients || []).filter(c => f.clientIds.includes(c._id)).map(c => c.brandName);
+                    if (!confirm(`Send an Agency Hub invite to ${email} for ${names.join(', ')}?`)) return;
+                    this.inviteSending = true;
+                    try {
+                        const data = await this.api('/invites', {
+                            method: 'POST',
+                            body: JSON.stringify({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), email, clientIds: f.clientIds })
+                        });
+                        this.showToast(data.message || 'Invite sent', data.emailSent === false ? 'error' : 'success', 5000);
+                        this.resetInviteForm();
+                        await this.loadInvites();
+                        if (data.existingAccount) this.loadUsers && this.loadUsers();
+                    } catch (error) {
+                        this.inviteError = error.message || 'Could not send the invite';
+                    } finally {
+                        this.inviteSending = false;
+                    }
+                },
+
+                async resendInvite(inv) {
+                    if (!confirm(`Send a new invite email to ${inv.email}? The old link will stop working.`)) return;
+                    this.inviteBusyId = inv._id;
+                    try {
+                        const data = await this.api(`/invites/${inv._id}/resend`, { method: 'POST' });
+                        this.showToast(data.message || 'Invite resent', data.emailSent === false ? 'error' : 'success', 5000);
+                        await this.loadInvites();
+                    } catch (error) {
+                        this.showToast(error.message || 'Could not resend the invite', 'error', 5000);
+                    } finally {
+                        this.inviteBusyId = null;
+                    }
+                },
+
+                async cancelInvite(inv) {
+                    if (!confirm(`Cancel the invite for ${inv.email}? Their link will stop working.`)) return;
+                    this.inviteBusyId = inv._id;
+                    try {
+                        const data = await this.api(`/invites/${inv._id}/cancel`, { method: 'POST' });
+                        this.showToast(data.message || 'Invite cancelled', 'success');
+                        await this.loadInvites();
+                    } catch (error) {
+                        this.showToast(error.message || 'Could not cancel the invite', 'error', 5000);
+                    } finally {
+                        this.inviteBusyId = null;
                     }
                 },
 
