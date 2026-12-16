@@ -433,6 +433,7 @@ show_admin_bar(false);
                             <!-- Top accent bar keyed to status -->
                             <div class="h-1"
                                  :class="{
+                                     'bg-slate-300 dark:bg-slate-500': brand.noMinimum,
                                      'bg-emerald-400': brand.status === 'on-track',
                                      'bg-amber-400':   brand.status === 'below-target',
                                      'bg-red-400':     brand.status === 'no-posts'
@@ -447,6 +448,7 @@ show_admin_bar(false);
                                     </div>
                                     <span class="shrink-0 px-2.5 py-1 text-xs font-semibold rounded-full"
                                           :class="{
+                                              'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200':                  brand.noMinimum,
                                               'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400': brand.status === 'on-track',
                                               'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400':         brand.status === 'below-target',
                                               'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400':                 brand.status === 'no-posts'
@@ -458,11 +460,14 @@ show_admin_bar(false);
                                 <div class="mb-4">
                                     <div class="flex items-center justify-between mb-1.5">
                                         <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Monthly Posts</span>
-                                        <span class="text-sm font-bold text-gray-900 dark:text-white tabular-nums">
+                                        <span x-show="!brand.noMinimum" class="text-sm font-bold text-gray-900 dark:text-white tabular-nums">
                                             <span x-text="brand.postsThisMonth"></span><span class="text-gray-400 font-normal"> / </span><span x-text="brand.requiredPosts"></span>
                                         </span>
+                                        <span x-show="brand.noMinimum" class="text-sm text-gray-900 dark:text-white tabular-nums">
+                                            <span class="font-bold" x-text="brand.postsThisMonth"></span><span class="text-gray-500 dark:text-gray-400 font-medium"> · No minimum</span>
+                                        </span>
                                     </div>
-                                    <div class="ov-progress-bar">
+                                    <div x-show="!brand.noMinimum" class="ov-progress-bar">
                                         <div class="ov-progress-fill"
                                              :class="{
                                                  'bg-emerald-500': brand.progress >= 100,
@@ -478,7 +483,7 @@ show_admin_bar(false);
                                         <span x-show="brand.postBreakdown?.carousels" class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" x-text="brand.postBreakdown?.carousels + (brand.postBreakdown?.carousels === 1 ? ' carousel' : ' carousels') + (brand.postBreakdown?.carouselSlides ? ' · ' + brand.postBreakdown.carouselSlides + ' slides' : '')"></span>
                                         <span x-show="brand.postBreakdown?.crossPosted" class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300" :title="'Same post on Facebook and Instagram is counted once. ' + brand.postBreakdown?.platformPosts + ' platform posts in total.'" x-text="brand.postBreakdown?.crossPosted + ' on FB + IG'"></span>
                                     </div>
-                                    <div class="flex items-center justify-between mt-1.5">
+                                    <div x-show="!brand.noMinimum" class="flex items-center justify-between mt-1.5">
                                         <span class="text-xs text-gray-400" x-text="`${brand.progress}% complete`"></span>
                                         <span class="text-xs font-semibold"
                                               :class="brand.remainingPosts > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'"

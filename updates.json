@@ -1,5 +1,18 @@
 [
   {
+    "id": 39,
+    "title": "No Minimum option for monthly posts",
+    "version": "2.5.1",
+    "description": "Admins can now set a client's monthly posts to No Minimum, for clients who post only as the need arises. On the Agency Overview their card shows how many posts they have this month with \"No minimum\", and they are not marked as having no posts or being below target.",
+    "date": "2026-12-16",
+    "highlights": [
+      "No Minimum tick box in Admin, Customise Dashboard, Monthly Post Requirements",
+      "Agency Overview cards show the posts this month and \"No minimum\", with no target or warning",
+      "No Minimum brands are left out of target totals and staff post and concept goals"
+    ],
+    "type": "feature"
+  },
+  {
     "id": 38,
     "title": "Drive links must be real Drive links",
     "version": "2.3.92",

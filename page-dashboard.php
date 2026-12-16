@@ -1589,7 +1589,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                         </div>
 
                         <!-- Monthly Post Progress Tracker -->
-                        <div x-show="monthlyPostTarget > 0" class="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                        <div x-show="monthlyPostTarget > 0 && !noMonthlyMinimum" class="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
                             <div class="flex justify-between items-center mb-3">
                                 <div>
                                     <h3 class="font-semibold text-gray-800 dark:text-white">Post Progress</h3>
@@ -2548,6 +2548,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                 clientPlatforms: ['facebook', 'instagram'], // Will be loaded from client customization
                 activePlatforms: ['facebook', 'instagram'],
                 monthlyPostTarget: 0, // Will be loaded from client customization
+                noMonthlyMinimum: false,
                 clientStartDate: null, // Will be loaded from client customization
                 mirrorIGToFB: false,
                 socialMediaStatus: {},
@@ -2905,6 +2906,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                         if (dashboardConfig.monthlyPostTarget) {
                             this.monthlyPostTarget = dashboardConfig.monthlyPostTarget;
                         }
+                        this.noMonthlyMinimum = dashboardConfig.noMonthlyMinimum === true;
                         
                         // Load client start date
                         if (dashboardConfig.clientStartDate) {
@@ -2926,6 +2928,7 @@ $dashboard_url = $dashboard_page ? get_permalink($dashboard_page->ID) : home_url
                                             this.activePlatforms = [...customize.platforms];
                                         }
                                         if (customize.monthlyPostTarget) this.monthlyPostTarget = customize.monthlyPostTarget;
+                                        this.noMonthlyMinimum = customize.noMonthlyMinimum === true;
                                         if (customize.clientStartDate) this.clientStartDate = customize.clientStartDate;
                                     }
                                 }

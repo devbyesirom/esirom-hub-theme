@@ -1468,7 +1468,14 @@ show_admin_bar(false);
                 <div class="grid grid-cols-3 gap-4 mb-3">
                     <div>
                         <label class="text-xs text-gray-600">Required Posts Per Month</label>
-                        <input type="number" x-model="customizeForm.monthlyPostTarget" placeholder="20" min="1" max="100" class="w-full border rounded px-3 py-2 text-sm">
+                        <select x-show="customizeForm.noMonthlyMinimum" disabled aria-label="Required posts per month" class="w-full border rounded px-3 py-2 text-sm bg-gray-100 text-gray-500">
+                            <option>No Minimum</option>
+                        </select>
+                        <input x-show="!customizeForm.noMonthlyMinimum" type="number" x-model="customizeForm.monthlyPostTarget" placeholder="20" min="1" max="100" class="w-full border rounded px-3 py-2 text-sm">
+                        <label class="flex items-center gap-2 mt-2 text-xs text-gray-700 cursor-pointer">
+                            <input type="checkbox" x-model="customizeForm.noMonthlyMinimum" class="rounded">
+                            <span>No Minimum (posts only as the need arises)</span>
+                        </label>
                     </div>
                     <div>
                         <label class="text-xs text-gray-600">Client Start Date (Optional)</label>
@@ -1938,6 +1945,7 @@ show_admin_bar(false);
                     platforms: ['facebook', 'instagram', 'linkedin', 'youtube', 'x'],
                     kpiGoals: [],
                     monthlyPostTarget: 20,
+                    noMonthlyMinimum: false,
                     clientStartDate: '',
                     mirrorIGToFB: false,
                     postTypeBreakdown: ''
@@ -2520,6 +2528,7 @@ show_admin_bar(false);
                                 platforms: dashboardConfig.platforms || ['facebook', 'instagram', 'linkedin', 'youtube', 'x'],
                                 kpiGoals: dashboardConfig.kpiGoals || [],
                                 monthlyPostTarget: dashboardConfig.monthlyPostTarget || 20,
+                                noMonthlyMinimum: dashboardConfig.noMonthlyMinimum === true,
                                 clientStartDate: dashboardConfig.clientStartDate ? String(dashboardConfig.clientStartDate).slice(0, 10) : '',
                                 mirrorIGToFB: dashboardConfig.mirrorIGToFB !== undefined ? dashboardConfig.mirrorIGToFB : false,
                                 postTypeBreakdown: dashboardConfig.postTypeBreakdown || ''
@@ -2536,6 +2545,7 @@ show_admin_bar(false);
                                     platforms: ['facebook', 'instagram', 'linkedin', 'youtube', 'x'],
                                     kpiGoals: [],
                                     monthlyPostTarget: 20,
+                                    noMonthlyMinimum: false,
                                     clientStartDate: '',
                                     mirrorIGToFB: false
                                 };
@@ -2549,6 +2559,7 @@ show_admin_bar(false);
                             platforms: ['facebook', 'instagram', 'linkedin', 'youtube', 'x'],
                             kpiGoals: [],
                             monthlyPostTarget: 20,
+                            noMonthlyMinimum: false,
                             clientStartDate: '',
                             mirrorIGToFB: false
                         };
@@ -3891,6 +3902,7 @@ show_admin_bar(false);
                                 platforms: this.customizeForm.platforms,
                                 kpiGoals: this.customizeForm.kpiGoals,
                                 monthlyPostTarget: Number(this.customizeForm.monthlyPostTarget) || 0,
+                                noMonthlyMinimum: this.customizeForm.noMonthlyMinimum === true,
                                 clientStartDate: this.customizeForm.clientStartDate || null,
                                 mirrorIGToFB: this.customizeForm.mirrorIGToFB,
                                 postTypeBreakdown: this.customizeForm.postTypeBreakdown || ''
