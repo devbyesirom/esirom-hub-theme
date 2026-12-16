@@ -221,6 +221,7 @@ function esirom_hub_templates() {
         'page-login.php',
         'page-register.php',
         'page-reset-password.php',
+        'page-accept-invite.php',
         'page-dashboard.php',
         'page-admin.php',
         'page-password-vault.php',

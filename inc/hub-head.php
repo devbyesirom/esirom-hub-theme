@@ -32,7 +32,7 @@ $hub_theme_uri = get_template_directory_uri();
 $hub_theme_ver = wp_get_theme()->get('Version');
 $hub_api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.up.railway.app/api');
 $hub_login_url = esirom_hub_page_url('login');
-$hub_head_auth_page = is_page_template(array('page-login.php', 'page-register.php', 'page-reset-password.php'));
+$hub_head_auth_page = is_page_template(array('page-login.php', 'page-register.php', 'page-reset-password.php', 'page-accept-invite.php'));
 $hub_tailwind_src = 'https://cdn.tailwindcss.com' . ($hub_head_plugins !== '' ? '?plugins=' . rawurlencode($hub_head_plugins) : '');
 ?>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

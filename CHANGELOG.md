@@ -5,6 +5,14 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-16
+
+Needs backend 1.13.0.
+
+- **Invite client users**: Admin › Invites (sidebar: Invite Clients) has a form for first name, last name, email and one or more clients. **Send invite** emails a branded Agency Hub invite with a single-use link that expires after 7 days. The invites list shows Pending / Expired / Accepted / Cancelled, with Resend (new link, the old one stops working) and Cancel.
+- **Accept invite page** (/accept-invite/, template "Accept Invite Page"): the invitee sees their brands, chooses a password and is signed straight in as an approved client linked to every chosen brand. No approval step.
+- If the email already has an approved client account, the brands are added to it and the person gets a short "new brand access" email. Staff, pending, rejected and deactivated accounts are refused with a clear message.
+
 ## [2.5.1] - 2026-12-16
 
 Needs backend 1.12.0.
