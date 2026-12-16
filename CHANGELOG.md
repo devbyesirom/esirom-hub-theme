@@ -5,6 +5,15 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.1] - 2026-12-16
+
+Needs backend 1.12.0.
+
+- **No Minimum for monthly posts**: Admin › Clients › Customise Dashboard › Monthly Post Requirements has a **No Minimum** tick box for clients who post only as the need arises. The saved number of posts is kept, so unticking it brings the old target back.
+- **Agency Overview**: a No Minimum brand card shows "Monthly Posts  N · No minimum" with a neutral "No minimum" label, and no target, progress bar, percentage, "remaining" or "No Posts" / "Below Target" warning.
+- **Client dashboard**: the Post Progress tracker is hidden for a No Minimum brand.
+- **My Progress / Team**: a No Minimum brand is listed as "N posts · No minimum" and is left out of the concept and post goals.
+
 ## [2.5.0] - 2026-12-14
 
 Needs backend 1.11.0.
