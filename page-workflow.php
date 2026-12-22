@@ -34,6 +34,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
     <meta charset="UTF-8">
     <title>Workflow - Agency Hub</title>
     <?php esirom_hub_head_assets(array('pwa' => true)); ?>
+    <script src="<?php echo esc_url(get_template_directory_uri() . '/js/magnific.js?ver=' . rawurlencode(wp_get_theme()->get('Version'))); ?>"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>
         .wf-tab {
@@ -87,7 +88,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
         }
     </style>
 </head>
-<body class="hub-has-mobile-nav h-full bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-white pb-16 md:pb-0" x-data="workflowApp()" x-init="init()">
+<body class="hub-has-mobile-nav h-full bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-white pb-16 md:pb-0" x-data="workflowApp()" x-init="init()" @magnific-applied="onMagnificApplied($event.detail.conceptId)">
     <div class="hub-app-shell flex flex-col md:flex-row">
         <!-- Mobile Header -->
         <div class="md:hidden hub-mobile-header">
@@ -683,6 +684,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                             <div class="w-6 h-6 bg-indigo-500 rounded-full flex items-center justify-center text-white text-xs" x-text="concept.assignedTo?.firstName?.charAt(0) || '?'"></div>
                                         </div>
                                     </div>
+                                    <button type="button" x-show="canUseMagnific(concept)" @click.stop="$dispatch('magnific-open', { id: concept._id })" data-testid="mg-open-card" class="mt-3 w-full hub-btn hub-btn--soft hub-btn--sm">Generate with Magnific</button>
                                 </div>
                             </div>
                         </template>
@@ -2219,6 +2221,9 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                                         <button @click="updateConceptStatus('approved')" class="col-span-2 sm:col-auto px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Approve → Content Bank</button>
                                         <button @click="updateConceptStatus('needs_revision')" class="col-span-2 sm:col-auto px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700">Request Revision</button>
                                     </div>
+                                </template>
+                                <template x-if="canUseMagnific(selectedConcept)">
+                                    <button type="button" @click="$dispatch('magnific-open', { id: selectedConcept._id })" data-testid="mg-open-detail" class="col-span-2 sm:col-auto px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Generate with Magnific</button>
                                 </template>
                                 <button @click="editConcept(selectedConcept)" class="px-4 py-2 border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">Edit</button>
                                 <button @click="deleteConcept(selectedConcept)" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Delete</button>
@@ -4698,6 +4703,16 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
                     } catch (error) { console.error('Save concept error:', error); this.showToast('Failed to save concept', 'error'); }
                 },
 
+                canUseMagnific(concept) {
+                    return !!concept && !!this.user && this.user.role !== 'client' && this.viewMode !== 'client'
+                        && !['posted', 'client_approved', 'completed'].includes(concept.status);
+                },
+
+                async onMagnificApplied(conceptId) {
+                    if (this.showConceptDetail && this.selectedConcept?._id === conceptId) await this.viewConcept(this.selectedConcept);
+                    await this.loadConcepts();
+                },
+
                 async viewConcept(concept) {
                     const token = localStorage.getItem('token');
                     const conceptId = concept._id || concept.id;
@@ -6897,6 +6912,7 @@ $api_url = get_option('esirom_api_url', 'https://esirom-hub-backend-production.u
         </template>
     </div>
 
+    <?php include get_template_directory() . '/inc/magnific-concept-drawer.php'; ?>
     <?php include get_template_directory() . '/inc/change-password-modal.php'; ?>
 </body>
 </html>
