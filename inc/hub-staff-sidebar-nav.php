@@ -4,7 +4,7 @@
  * Grouped into collapsible sections to save vertical space.
  *
  * Expects:
- *   $hub_nav_active   string  home|workflow|overview|password_vault|insights|reports|event_coverage|published_posts|content_calendar|messages|ads|ai_studio|progress|inventory|website_projects
+ *   $hub_nav_active   string  home|workflow|overview|password_vault|insights|reports|event_coverage|published_posts|content_calendar|messages|ads|ai_studio|magnific_studio|progress|inventory|website_projects
  *   $hub_nav_context  string  site|dashboard
  *   $hub_nav_alpine_labels bool
  */
@@ -25,6 +25,7 @@ $hub_calendar_url = esc_url(esirom_hub_page_url('content-calendar'));
 $hub_messages_url = esc_url(esirom_hub_page_url('messages'));
 $hub_ads_url = esc_url(esirom_hub_page_url('ads'));
 $hub_ai_studio_url = esc_url(esirom_hub_page_url('ai-studio'));
+$hub_magnific_url = esc_url(esirom_hub_page_url('magnific-studio'));
 $hub_inventory_url = esc_url(esirom_hub_page_url('inventory'));
 $hub_website_projects_url = esc_url(esirom_hub_page_url('website-projects'));
 $hub_progress_url = esc_url(esirom_hub_page_url('progress'));
@@ -144,9 +145,9 @@ $hub_view_class = function ($view) {
     </div>
 
     <!-- ── Social Media ───────────────────────────────────────────────────── -->
-    <div x-data="{ open: <?php echo $hub_group_init_open('hubNav_social', ['published_posts', 'content_calendar', 'messages', 'ads', 'ai_studio']); ?> }"
+    <div x-data="{ open: <?php echo $hub_group_init_open('hubNav_social', ['published_posts', 'content_calendar', 'messages', 'ads', 'ai_studio', 'magnific_studio']); ?> }"
          x-init="$watch('open', v => localStorage.setItem('hubNav_social', v ? '1' : '0'))">
-        <button type="button" @click="open = !open" :aria-expanded="open" class="<?php echo esc_attr($hub_group_header_class(['published_posts', 'content_calendar', 'messages', 'ads', 'ai_studio'])); ?>">
+        <button type="button" @click="open = !open" :aria-expanded="open" class="<?php echo esc_attr($hub_group_header_class(['published_posts', 'content_calendar', 'messages', 'ads', 'ai_studio', 'magnific_studio'])); ?>">
             <span<?php echo $hub_label_attrs; ?>>Social Media</span>
             <svg class="w-3 h-3 transition-transform flex-shrink-0" :class="open ? 'rotate-90' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
         </button>
@@ -178,6 +179,10 @@ $hub_view_class = function ($view) {
             <a x-show="user?.role === 'admin'" x-cloak href="<?php echo $hub_ai_studio_url; ?>" class="<?php echo esc_attr($hub_sub_class('ai_studio')); ?>"<?php echo $hub_current('ai_studio'); ?>>
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/></svg>
                 <span class="nav-text"<?php echo $hub_label_attrs; ?>>AI Studio</span>
+            </a>
+            <a href="<?php echo $hub_magnific_url; ?>" class="<?php echo esc_attr($hub_sub_class('magnific_studio')); ?>"<?php echo $hub_current('magnific_studio'); ?>>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42"/></svg>
+                <span class="nav-text"<?php echo $hub_label_attrs; ?>>Magnific Studio</span>
             </a>
         </div>
     </div>
