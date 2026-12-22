@@ -336,7 +336,7 @@
         var none = { show: false, required: false, accept: '', label: '' };
 
         if (declared === 'none') return none;
-        if (ACCEPT[declared]) return make(declared, raw.requiresInput !== false, 'Source ' + (declared === 'visual' ? 'image or clip' : declared));
+        if (ACCEPT[declared]) return make(declared, raw.requiresInput !== false, raw.inputLabel || 'Source ' + (declared === 'visual' ? 'image or clip' : declared));
 
         var spec;
         if (category === 'audio') spec = none;
@@ -355,6 +355,8 @@
     }
 
     function promptRequired(category, tool, model) {
+        var declared = Object.assign({}, tool && tool.raw, model && model.raw).promptRequired;
+        if (typeof declared === 'boolean') return declared;
         var h = haystack(tool, model);
         if (category === 'image_generate' || category === 'audio') return true;
         if (category === 'video') return !/upscal|lip|effect/.test(h);
