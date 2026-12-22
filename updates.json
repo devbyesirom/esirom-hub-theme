@@ -1,5 +1,19 @@
 [
   {
+    "id": 40,
+    "title": "Magnific Studio and Generate with Magnific on Concepts",
+    "version": "2.7.0",
+    "description": "Staff and admins can generate images, video and audio with Magnific, and turn a Concept's brief and reference images into a draft that goes to a designer for finishing touches or to the client for approval. Admins can see usage by person, client and tool, and set monthly credit caps.",
+    "date": "2026-12-22",
+    "highlights": [
+      "New Magnific Studio page for images, editing and upscaling, video and audio",
+      "Generate with Magnific button on Concepts",
+      "Every generation is logged against a client or Internal / Esirom",
+      "Admin Usage & Audit with monthly caps"
+    ],
+    "type": "feature"
+  },
+  {
     "id": 39,
     "title": "No Minimum option for monthly posts",
     "version": "2.5.1",
