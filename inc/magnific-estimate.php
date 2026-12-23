@@ -12,8 +12,9 @@ if (!defined('ABSPATH')) {
     <div class="flex items-center justify-between gap-3">
         <span class="font-medium text-gray-700 dark:text-gray-200">Estimated cost</span>
         <span class="font-semibold tabular-nums text-gray-900 dark:text-white"
-              x-text="estimating ? 'Calculating…' : (estimate && estimate.credits !== null ? formatCredits(estimate.credits) + ' credits' : '—')"></span>
+              x-text="estimateText()"></span>
     </div>
+    <p x-show="estimateBreakdown()" class="mt-1 text-xs text-gray-600 dark:text-gray-300" x-text="estimateBreakdown()"></p>
     <p x-show="estimate && estimate.userCap !== null" class="mt-1 text-xs text-gray-600 dark:text-gray-300"
        x-text="estimate && estimate.userCap !== null ? 'You have used ' + formatCredits(estimate.userUsed) + ' of your ' + formatCredits(estimate.userCap) + ' credits this month.' : ''"></p>
     <p x-show="wouldExceedCap()" x-cloak class="mt-1 text-xs font-medium text-red-700 dark:text-red-300">This would take you over your monthly cap. Ask an admin to raise it, or choose a cheaper option.</p>

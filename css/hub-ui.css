@@ -1146,3 +1146,16 @@ img, video { max-width: 100%; }
 /* Concept description / caption: author-picked colours that would be unreadable are swapped per mode (see hubReadableStyle in inc/hub-head.php). */
 .hub-readable-text { color: var(--hub-text-light, #111827); }
 .dark .hub-readable-text { color: var(--hub-text-dark, #F3F4F6); }
+
+/* A button that opens a picker, drawn like the selects beside it. */
+.hub-select--button {
+    padding-right: 2.25rem;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.75rem center !important;
+    background-size: 1rem !important;
+}

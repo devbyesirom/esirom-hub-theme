@@ -82,7 +82,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                     <?php esirom_hub_account_menu(true); ?>
                 </div>
             </div>
-            <div class="hub-segmented mt-3" role="tablist" x-show="isAdmin()">
+            <div class="hub-segmented mt-3" role="tablist" x-show="isStaff()">
                 <button type="button" role="tab" class="hub-segmented__item" :class="tab === 'create' ? 'is-active' : ''" :aria-selected="tab === 'create'" @click="tab = 'create'">Create</button>
                 <button type="button" role="tab" class="hub-segmented__item" :class="tab === 'usage' ? 'is-active' : ''" :aria-selected="tab === 'usage'" @click="openUsage()">Usage &amp; Audit</button>
             </div>
@@ -130,8 +130,33 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
 
                         <?php include get_template_directory() . '/inc/magnific-controls.php'; ?>
 
-                        <!-- Source upload -->
-                        <div x-show="inputSpec().show" x-cloak>
+                        <!-- Reference images -->
+                        <div x-show="canUseReferences()" x-cloak data-testid="mg-references" @dragover.prevent @drop.prevent="addReferences($event.dataTransfer.files)">
+                            <span class="hub-label flex items-baseline justify-between gap-2">
+                                <span x-text="'Reference images' + (inputSpec().required ? ' *' : ' (optional)')"></span>
+                                <span class="text-xs font-normal tabular-nums" x-text="refs.length + ' of ' + maxReferences()"></span>
+                            </span>
+                            <div class="flex gap-2 flex-wrap">
+                                <template x-for="(r, i) in refs" :key="r.url">
+                                    <div class="relative h-20 w-20" data-testid="mg-reference">
+                                        <img :src="r.url" :alt="r.name" class="h-full w-full rounded-lg border border-gray-200 dark:border-gray-700 object-cover">
+                                        <button type="button" class="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900" :aria-label="'Remove reference ' + (i + 1)" title="Remove" @click="removeReference(i)">&times;</button>
+                                    </div>
+                                </template>
+                                <template x-for="n in refsUploading" :key="'up' + n">
+                                    <span class="flex h-20 w-20 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-900"><span class="hub-spinner hub-spinner--sm"></span></span>
+                                </template>
+                                <label x-show="refs.length + refsUploading < maxReferences()" class="flex h-20 w-20 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 text-center text-xs text-gray-600 dark:text-gray-300 hover:border-indigo-400 focus-within:border-indigo-500">
+                                    <span>Add images</span>
+                                    <input type="file" class="sr-only" accept="image/*" multiple data-testid="mg-reference-input" @change="addReferences($event.target.files); $event.target.value = ''">
+                                </label>
+                            </div>
+                            <p x-show="refsError" class="mt-1 text-xs text-red-700 dark:text-red-300" x-text="refsError"></p>
+                        </div>
+
+                        <!-- Source upload, with the end frame beside the start frame -->
+                        <div x-show="category !== 'image_generate' && (inputSpec().show || endFrameField())" x-cloak class="grid grid-cols-1 gap-3" :class="endFrameField() && inputSpec().show ? 'sm:grid-cols-2' : ''">
+                        <div x-show="inputSpec().show" class="min-w-0">
                             <span class="hub-label" x-text="inputSpec().label + (inputSpec().required ? ' *' : '')"></span>
                             <label x-show="!sourceUsable()" data-testid="mg-dropzone"
                                    class="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition-colors"
@@ -142,7 +167,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                 <input type="file" class="sr-only" :accept="inputSpec().accept" @change="uploadSource($event.target.files[0]); $event.target.value = ''">
                             </label>
                             <template x-if="sourceUsable()">
-                                <div class="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 p-2">
+                                <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 p-2">
                                     <template x-if="source.kind === 'image'"><img :src="source.url" alt="Source" class="h-16 w-16 rounded-lg object-cover"></template>
                                     <template x-if="source.kind === 'video'"><video :src="source.url" muted preload="metadata" class="h-16 w-24 rounded-lg object-cover bg-black"></video></template>
                                     <template x-if="source.kind === 'audio'"><audio :src="source.url" controls class="max-w-[12rem]"></audio></template>
@@ -151,6 +176,8 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                 </div>
                             </template>
                             <p x-show="source.error" class="mt-1 text-xs text-red-700 dark:text-red-300" x-text="source.error"></p>
+                        </div>
+                        <?php $mg_section = 'frame'; include get_template_directory() . '/inc/magnific-fields.php'; ?>
                         </div>
 
                         <label class="block">
@@ -163,7 +190,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                         <p x-show="generateError" x-cloak class="hub-alert hub-alert--error" x-text="generateError"></p>
                         <button type="submit" class="hub-btn hub-btn--primary hub-btn--lg hub-btn--block" :disabled="!!blockedReason() || generating" data-testid="mg-generate">
                             <span x-show="generating" class="hub-spinner hub-spinner--sm"></span>
-                            <span x-text="generating ? 'Starting…' : 'Generate'"></span>
+                            <span x-text="generating ? 'Starting…' : generateLabel()"></span>
                         </button>
                         <p x-show="blockedReason()" class="text-xs text-center text-gray-600 dark:text-gray-400" x-text="blockedReason()"></p>
                     </form>
@@ -193,22 +220,31 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
                             <template x-for="g in feed" :key="g.id">
-                                <article class="hub-card p-3 space-y-2 min-w-0" data-testid="mg-generation" :data-generation-id="g.id" :class="highlightId === g.id ? 'ring-2 ring-indigo-500' : ''">
-                                    <div x-show="g.state === 'pending' && !g.stalled" class="flex items-center gap-3 rounded-lg bg-gray-100 dark:bg-gray-900 px-4 py-8">
-                                        <span class="hub-spinner"></span>
-                                        <span class="text-sm text-gray-700 dark:text-gray-300">Generating… this updates on its own.</span>
+                                <article class="hub-card p-3 space-y-2 min-w-0" data-testid="mg-generation" :data-generation-id="g.id" :class="[highlightId === g.id ? 'ring-2 ring-indigo-500' : '', isWide(g) ? 'md:col-span-2' : '']">
+                                    <div x-show="g.state === 'pending' && !g.stalled" class="rounded-lg bg-gray-100 dark:bg-gray-900 px-4 py-6 space-y-3">
+                                        <div class="flex items-center gap-3">
+                                            <span class="hub-spinner"></span>
+                                            <span class="text-sm text-gray-700 dark:text-gray-300" x-text="g.count > 1 && g.outputs.length ? g.outputs.length + ' of ' + g.count + ' ready… this updates on its own.' : g.count > 1 ? 'Generating ' + g.count + ' results… this updates on its own.' : 'Generating… this updates on its own.'"></span>
+                                        </div>
+                                        <div x-show="g.count > 1 && g.count > g.outputs.length && g.category !== 'audio'" class="grid gap-2" :class="gridColumns(g)" aria-hidden="true">
+                                            <template x-for="n in Math.max(0, g.count - g.outputs.length)" :key="n"><span class="aspect-square rounded-lg bg-gray-200 dark:bg-gray-800 animate-pulse"></span></template>
+                                        </div>
                                     </div>
                                     <div x-show="g.stalled" x-cloak class="hub-alert hub-alert--warning flex items-center justify-between gap-2 flex-wrap">
                                         <span>We've stopped checking on this one.</span>
                                         <button type="button" class="underline text-sm" @click="recheck(g)">Check again</button>
                                     </div>
-                                    <p x-show="g.state === 'failed'" class="hub-alert hub-alert--error" x-text="g.error || 'This generation failed.'"></p>
+                                    <div x-show="g.state === 'failed'" class="hub-alert" :class="g.blocked ? 'hub-alert--warning' : 'hub-alert--error'">
+                                        <p><strong x-text="g.blocked ? 'Blocked, no credits used. ' : 'Failed. '"></strong><span x-text="g.error || (g.blocked ? 'This would have gone over the monthly cap.' : 'This generation did not finish.')"></span></p>
+                                    </div>
 
-                                    <div :class="g.outputs.length > 1 ? 'grid grid-cols-2 gap-2' : ''">
+                                    <p x-show="g.state === 'done' && g.error" x-cloak class="hub-alert hub-alert--warning" x-text="g.error"></p>
+                                    <p x-show="g.state === 'done' && g.outputs.length > 1 && canSave(g, g.outputs[0]) && !canSaveOutput(1)" x-cloak class="text-xs text-gray-600 dark:text-gray-400" x-text="firstOnlyText()"></p>
+                                    <div x-show="g.outputs.length" class="grid gap-3 items-start" :class="gridColumns(g)" data-testid="mg-outputs">
                                         <template x-for="(o, i) in g.outputs" :key="o.url">
-                                            <div>
+                                            <div class="min-w-0">
                                                 <?php include get_template_directory() . '/inc/magnific-output.php'; ?>
-                                                <a :href="downloadUrl(o.url)" download target="_blank" rel="noopener" class="mt-1 inline-block text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:underline" x-text="g.outputs.length > 1 ? 'Download ' + (i + 1) : 'Download'"></a>
+                                                <?php include get_template_directory() . '/inc/magnific-output-actions.php'; ?>
                                             </div>
                                         </template>
                                     </div>
@@ -218,20 +254,14 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                         <span class="hub-badge" x-text="toolLabel(g.category, g.tool)"></span>
                                         <span x-show="g.model" class="hub-badge" x-text="modelLabel(g.category, g.tool, g.model)"></span>
                                     </div>
-                                    <p class="text-sm text-gray-700 dark:text-gray-300 line-clamp-3 break-words" x-show="g.prompt" x-text="g.prompt" :title="g.prompt"></p>
-                                    <p class="text-xs text-gray-500 dark:text-gray-400" x-text="[g.userName, g.credits !== null ? formatCredits(g.credits) + ' credits' : '', formatDateTime(g.createdAt)].filter(Boolean).join(' · ')"></p>
+                                    <div x-show="g.prompt" x-data="{ open: false }">
+                                        <p class="text-sm text-gray-700 dark:text-gray-300 break-words whitespace-pre-line" :class="open ? '' : 'line-clamp-3'" x-text="g.prompt" data-testid="mg-feed-prompt"></p>
+                                        <button type="button" x-show="isLongPrompt(g.prompt)" class="text-xs text-indigo-700 dark:text-indigo-300 underline" @click="open = !open" x-text="open ? 'Show less' : 'Show full prompt'"></button>
+                                    </div>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400" x-text="[g.userName, g.credits !== null && !g.blocked ? formatCredits(g.credits) + ' credits' : '', formatDateTime(g.createdAt)].filter(Boolean).join(' · ')"></p>
                                     <a x-show="g.conceptId" class="block text-xs text-indigo-700 dark:text-indigo-300 underline" :href="conceptLink(g.conceptId)" x-text="g.conceptTitle ? 'Concept: ' + g.conceptTitle : 'Open linked concept'"></a>
 
-                                    <div class="flex gap-2 flex-wrap pt-1">
-                                        <template x-if="g.state === 'done'">
-                                            <div class="contents">
-                                                <button type="button" class="hub-btn hub-btn--primary hub-btn--sm" :disabled="actionBusy(g.id) || !!g.banked" @click="sendToContentBank(g)" x-text="g.banked ? 'In Content Bank' : 'Send to Content Bank'"></button>
-                                                <button type="button" class="hub-btn hub-btn--secondary hub-btn--sm" :disabled="actionBusy(g.id) || !!g.savedConcept" @click="saveAsConcept(g)" x-text="g.savedConcept ? 'Saved' : (g.conceptId ? 'Save to Concept' : 'Save as Concept')"></button>
-                                                <button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" x-show="g.outputs.length && g.outputs[0].kind !== 'audio'" @click="useAsSource(g)">Edit / use as source</button>
-                                            </div>
-                                        </template>
-                                        <button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" @click="reuseSettings(g)">Reuse settings</button>
-                                    </div>
+                                    <button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" @click="reuseSettings(g)">Reuse settings</button>
                                 </article>
                             </template>
                         </div>
@@ -240,8 +270,8 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                 </div>
             </div>
 
-            <!-- ============ USAGE & AUDIT (admin) ============ -->
-            <template x-if="isAdmin()">
+            <!-- ============ USAGE & AUDIT (all staff; limits editable by admins) ============ -->
+            <template x-if="isStaff()">
                 <div x-show="tab === 'usage'" class="space-y-4" data-testid="mg-usage">
                     <div class="flex items-end gap-3 flex-wrap">
                         <label class="block">
@@ -267,7 +297,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                         <div class="hub-table-wrap">
                             <table class="hub-table">
                                 <thead>
-                                    <tr><th>Staff member</th><th class="is-numeric">Client work</th><th class="is-numeric">Internal / Esirom</th><th class="is-numeric">Total</th><th class="is-numeric">Generations</th><th>Monthly cap</th><th>Enabled</th><th><span class="sr-only">Save</span></th></tr>
+                                    <tr><th>Staff member</th><th class="is-numeric">Client work</th><th class="is-numeric">Internal / Esirom</th><th class="is-numeric">Total</th><th class="is-numeric">Generations</th><th>Monthly cap</th><th>Enabled</th><template x-if="isAdmin()"><th><span class="sr-only">Save</span></th></template></tr>
                                 </thead>
                                 <tbody>
                                     <template x-for="r in usage.staff" :key="r.userId">
@@ -277,17 +307,21 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                             <td class="is-numeric" x-text="formatCredits(r.internalCredits)"></td>
                                             <td class="is-numeric font-semibold" x-text="formatCredits(r.total)"></td>
                                             <td class="is-numeric" x-text="formatCredits(r.count)"></td>
-                                            <td><input type="number" min="0" step="1" class="hub-input w-28 dark:[color-scheme:dark]" placeholder="No cap" :aria-label="'Monthly cap for ' + r.name" x-model="r.capDraft" @keydown.enter.prevent="saveLimit(r)"></td>
                                             <td>
-                                                <button type="button" role="switch" :aria-checked="r.enabled" :aria-label="'Magnific access for ' + r.name" @click="toggleEnabled(r)" :disabled="r.saving"
+                                                <template x-if="isAdmin()"><input type="number" min="0" step="1" class="hub-input w-28 dark:[color-scheme:dark]" placeholder="No cap" :aria-label="'Monthly cap for ' + r.name" x-model="r.capDraft" @keydown.enter.prevent="saveLimit(r)"></template>
+                                                <template x-if="!isAdmin()"><span class="tabular-nums whitespace-nowrap" data-testid="mg-cap-text" x-text="r.cap === null ? 'No cap' : formatCredits(r.cap)"></span></template>
+                                            </td>
+                                            <td>
+                                                <template x-if="!isAdmin()"><span class="hub-badge" :class="r.enabled ? 'hub-badge--success' : 'hub-badge--danger'" data-testid="mg-enabled-badge" x-text="r.enabled ? 'Enabled' : 'Off'"></span></template>
+                                                <template x-if="isAdmin()"><button type="button" role="switch" :aria-checked="r.enabled" :aria-label="'Magnific access for ' + r.name" @click="toggleEnabled(r)" :disabled="r.saving"
                                                         class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors" :class="r.enabled ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'">
                                                     <span class="inline-block h-4 w-4 rounded-full bg-white transition-transform" :class="r.enabled ? 'translate-x-6' : 'translate-x-1'"></span>
-                                                </button>
+                                                </button></template>
                                             </td>
-                                            <td><button type="button" class="hub-btn hub-btn--secondary hub-btn--sm" :disabled="r.saving || String(r.capDraft ?? '') === String(r.cap ?? '')" @click="saveLimit(r)" x-text="r.saving ? 'Saving…' : 'Save cap'"></button></td>
+                                            <template x-if="isAdmin()"><td><button type="button" class="hub-btn hub-btn--secondary hub-btn--sm" :disabled="r.saving || String(r.capDraft ?? '') === String(r.cap ?? '')" @click="saveLimit(r)" x-text="r.saving ? 'Saving…' : 'Save cap'"></button></td></template>
                                         </tr>
                                     </template>
-                                    <tr x-show="!usage.staff.length"><td colspan="8" class="text-center text-gray-500 dark:text-gray-400 py-4">No staff usage for this month.</td></tr>
+                                    <tr x-show="!usage.staff.length"><td :colspan="isAdmin() ? 8 : 7" class="text-center text-gray-500 dark:text-gray-400 py-4">No staff usage for this month.</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -337,7 +371,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                             </select>
                             <select class="hub-select" aria-label="Filter by client" @change="audit.clientId = $event.target.value; loadAudit(1)">
                                 <option value="">All clients</option>
-                                <template x-for="c in clientOptions()" :key="c.id"><option :value="c.id" :selected="c.id === audit.clientId" x-text="c.name"></option></template>
+                                <template x-for="c in auditClients()" :key="c.id"><option :value="c.id" :selected="c.id === audit.clientId" x-text="c.name"></option></template>
                             </select>
                             <select class="hub-select" aria-label="Filter by category" @change="audit.category = $event.target.value; audit.tool = ''; loadAudit(1)">
                                 <option value="">All categories</option>
@@ -352,7 +386,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                 <option value="queued">Queued</option>
                                 <option value="processing">Processing</option>
                                 <option value="completed">Completed</option>
-                                <option value="failed">Failed</option>
+                                <option value="failed">Failed or blocked</option>
                             </select>
                         </div>
                         <p x-show="audit.error" x-cloak class="hub-alert hub-alert--error" x-text="audit.error"></p>
@@ -369,9 +403,13 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                                 <template x-if="g.outputs.length && g.outputs[0].kind !== 'image'">
                                                     <a :href="g.outputs[0].url" target="_blank" rel="noopener" class="text-indigo-700 dark:text-indigo-300 underline text-xs whitespace-nowrap" x-text="g.outputs[0].kind === 'video' ? 'Play video' : 'Play audio'"></a>
                                                 </template>
+                                                <span x-show="g.outputs.length > 1" class="block text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap" x-text="g.outputs.length + ' results'"></span>
                                                 <span x-show="!g.outputs.length">—</span>
                                             </td>
-                                            <td><p class="min-w-[14rem] max-w-sm line-clamp-3 text-xs" :title="g.prompt" x-text="g.prompt || '—'"></p></td>
+                                            <td x-data="{ open: false }">
+                                                <p class="min-w-[14rem] max-w-sm text-xs break-words whitespace-pre-line" :class="open ? '' : 'line-clamp-3'" x-text="g.prompt || '—'"></p>
+                                                <button type="button" x-show="isLongPrompt(g.prompt)" class="text-xs text-indigo-700 dark:text-indigo-300 underline" @click="open = !open" x-text="open ? 'Show less' : 'Show full prompt'"></button>
+                                            </td>
                                             <td class="whitespace-nowrap" x-text="g.userName || '—'"></td>
                                             <td class="whitespace-nowrap" x-text="clientName(g)"></td>
                                             <td>
@@ -382,8 +420,11 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                                 <span x-text="toolLabel(g.category, g.tool)"></span>
                                                 <span class="block text-gray-500 dark:text-gray-400" x-text="g.model ? modelLabel(g.category, g.tool, g.model) : ''"></span>
                                             </td>
-                                            <td><span class="hub-badge" :class="g.state === 'done' ? 'hub-badge--success' : g.state === 'failed' ? 'hub-badge--danger' : 'hub-badge--warning'" x-text="g.state === 'done' ? 'Completed' : g.state === 'failed' ? 'Failed' : 'In progress'"></span></td>
-                                            <td class="is-numeric" x-text="formatCredits(g.credits)"></td>
+                                            <td>
+                                                <span class="hub-badge" :class="g.state === 'done' ? 'hub-badge--success' : g.state === 'failed' ? 'hub-badge--danger' : 'hub-badge--warning'" x-text="g.state === 'done' ? 'Completed' : g.blocked ? 'Blocked' : g.state === 'failed' ? 'Failed' : 'In progress'"></span>
+                                                <span x-show="g.state === 'failed' && g.error" class="mt-1 block min-w-[10rem] max-w-xs text-xs text-gray-600 dark:text-gray-400" x-text="g.error"></span>
+                                            </td>
+                                            <td class="is-numeric" x-text="g.blocked ? '0' : formatCredits(g.credits)"></td>
                                             <td class="whitespace-nowrap text-xs" x-text="formatDateTime(g.createdAt)"></td>
                                         </tr>
                                     </template>
@@ -402,6 +443,8 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
         </div>
     </main>
 </div>
+
+<?php include get_template_directory() . '/inc/magnific-pickers.php'; ?>
 
 <!-- Image lightbox -->
 <div x-show="lightbox" x-cloak class="fixed inset-0 z-[110] bg-black/90 flex items-center justify-center p-4" @click="lightbox = ''" @keydown.escape.window="lightbox = ''" role="dialog" aria-modal="true" aria-label="Full size image">
@@ -427,7 +470,7 @@ function magnificStudio() {
         toasts: [],
         tab: 'create',
         clientId: '', prompt: '', conceptId: '', conceptTitle: '',
-        source: emptySource(),
+        source: emptySource(), refs: [], refsUploading: 0, refsError: '',
         generating: false, generateError: '',
         feed: [], feedScope: 'mine', feedClient: '', feedPage: 1, feedPages: 1, feedLoading: false, feedError: '', feedSeq: 0,
         highlightId: '', busy: {}, lightbox: '',
@@ -502,7 +545,9 @@ function magnificStudio() {
             } catch (e) { /* the link still works without the title */ }
         },
 
-        isAdmin() { return !!this.user && this.user.role === 'admin' && this.viewMode !== 'client'; },
+        // An admin previewing another role sees what that role sees.
+        isAdmin() { return !!this.user && this.user.role === 'admin' && this.viewMode === 'admin'; },
+        isStaff() { return !!this.user && this.user.role !== 'client' && this.viewMode !== 'client'; },
         toggleTheme() {
             this.theme = this.theme === 'dark' ? 'light' : 'dark';
             localStorage.setItem('theme', this.theme);
@@ -562,6 +607,43 @@ function magnificStudio() {
             }
         },
 
+        maskSource() { return this.sourceUsable() && this.source.kind === 'image' ? this.source.url : ''; },
+
+        /* ---- reference images ---- */
+        canUseReferences() { return this.category === 'image_generate' && this.inputSpec().show && this.maxReferences() > 0; },
+        addReference(url, name) {
+            if (this.refs.some((r) => r.url === url)) return true;
+            if (this.refs.length >= this.maxReferences()) {
+                this.refsError = 'You can use up to ' + this.maxReferences() + ' reference images. Remove one to add another.';
+                return false;
+            }
+            this.refs = [...this.refs, { url, name }];
+            return true;
+        },
+        removeReference(index) {
+            this.refs = this.refs.filter((r, i) => i !== index);
+            this.refsError = '';
+        },
+        async addReferences(fileList) {
+            const files = Array.from(fileList || []);
+            const images = files.filter((f) => (f.type || '').indexOf('image/') === 0);
+            const room = this.maxReferences() - this.refs.length - this.refsUploading;
+            const batch = images.slice(0, Math.max(0, room));
+            this.refsError = images.length > batch.length ? 'Only ' + this.maxReferences() + ' reference images fit, so some were left out.'
+                : (files.length > images.length ? 'Reference files must be images.' : '');
+            this.refsUploading += batch.length;
+            // One at a time keeps them in the order they were chosen.
+            for (const file of batch) {
+                try {
+                    this.addReference(await M.upload(file), file.name);
+                } catch (e) {
+                    this.refsError = file.name + ': ' + e.message;
+                } finally {
+                    this.refsUploading -= 1;
+                }
+            }
+        },
+
         /* ---- generating ---- */
         promptLabel() { return (this.category === 'audio' ? 'Script or description' : 'Prompt') + (this.promptRequired() ? ' *' : ' (optional)'); },
         promptPlaceholder() {
@@ -577,8 +659,13 @@ function magnificStudio() {
             if (!this.clientId) return 'Choose a client first (or Internal / Esirom).';
             if (!this.toolId) return 'No tool is available for this category.';
             const spec = this.inputSpec();
-            if (this.source.uploading || this.uploadingParam()) return 'Waiting for your upload to finish.';
-            if (spec.required && !this.sourceUsable()) return 'Upload a ' + spec.label.toLowerCase() + ' to continue.';
+            if (this.source.uploading || this.refsUploading || this.uploadingParam()) return 'Waiting for your upload to finish.';
+            if (this.category === 'image_generate') {
+                if (spec.required && !this.refs.length) return 'Add a reference image to continue.';
+                if (this.canUseReferences() && this.refs.length > this.maxReferences()) return 'This choice of model takes up to ' + this.maxReferences() + ' reference images.';
+            } else if (spec.required && !this.sourceUsable()) return 'Upload a ' + spec.label.toLowerCase() + ' to continue.';
+            if (this.settingsProblem()) return this.settingsProblem();
+            if (this.usesMask() && !this.hasMask()) return 'Paint the area to ' + (this.erasing() ? 'erase' : 'change') + ' to continue.';
             if (this.promptRequired() && !this.prompt.trim()) return 'Add a prompt to continue.';
             if (this.wouldExceedCap()) return 'Over your monthly cap.';
             return '';
@@ -587,43 +674,48 @@ function magnificStudio() {
             if (this.blockedReason() || this.generating) return;
             this.generating = true;
             this.generateError = '';
-            const request = {
-                clientId: this.clientId,
-                category: this.category,
-                tool: this.toolId,
-                model: this.modelId,
-                prompt: this.prompt.trim(),
-                params: this.cleanParams()
-            };
-            if (this.conceptId) request.conceptId = this.conceptId;
-            if (this.sourceUsable()) request.inputMediaUrl = this.source.url;
+            let request = {};
             try {
-                const gen = M.normaliseGeneration(await M.api('/generate', { method: 'POST', body: request }));
-                if (!gen.id) throw new Error('The server did not return a generation to follow.');
-                const filled = Object.assign(gen, {
-                    category: gen.category || request.category,
-                    tool: gen.tool || request.tool,
-                    model: gen.model || request.model,
-                    prompt: gen.prompt || request.prompt,
-                    clientId: gen.clientId || request.clientId,
-                    conceptId: gen.conceptId || request.conceptId || '',
-                    conceptTitle: gen.conceptTitle || this.conceptTitle,
-                    userName: gen.userName || M.personName(this.user),
-                    createdAt: gen.createdAt || new Date().toISOString()
-                });
-                if (this.feedClient && this.feedClient !== filled.clientId) this.feedClient = '';
-                this.feed = [filled, ...this.feed.filter((g) => g.id !== filled.id)];
-                if (filled.state === 'pending') this.poller.watch(filled.id);
-                else this.refreshCredits();
-                this.$nextTick(() => {
-                    const card = document.querySelector('[data-generation-id="' + CSS.escape(filled.id) + '"]');
-                    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                });
+                request = Object.assign({ clientId: this.clientId, prompt: this.prompt.trim() }, await this.finalRequestBody());
+                if (this.conceptId) request.conceptId = this.conceptId;
+                if (this.canUseReferences() && this.refs.length) {
+                    request.referenceUrls = this.refs.map((r) => r.url);
+                    request.inputMediaUrl = request.referenceUrls[0];
+                } else if (this.category !== 'image_generate' && this.sourceUsable()) request.inputMediaUrl = this.source.url;
+                const created = M.normaliseCreated(await M.api('/generate', { method: 'POST', body: request }));
+                if (!created.length) throw new Error('The server did not return a generation to follow.');
+                this.showCreated(created, request);
             } catch (e) {
                 this.generateError = e.message;
+                // A refused attempt is still logged, so show it with its prompt rather than losing it.
+                const logged = M.normaliseCreated(e.data);
+                if (logged.length) this.showCreated(logged, request);
+                else if (e.status) this.loadFeed(1, { quiet: true });
             } finally {
                 this.generating = false;
             }
+        },
+        showCreated(created, request) {
+            const filled = created.map((gen) => Object.assign(gen, {
+                category: gen.category || request.category,
+                tool: gen.tool || request.tool,
+                model: gen.model || request.model,
+                prompt: gen.prompt || request.prompt,
+                clientId: gen.clientId || request.clientId,
+                conceptId: gen.conceptId || request.conceptId || '',
+                conceptTitle: gen.conceptTitle || this.conceptTitle,
+                userName: gen.userName || M.personName(this.user),
+                createdAt: gen.createdAt || new Date().toISOString()
+            }));
+            if (this.feedClient && this.feedClient !== filled[0].clientId) this.feedClient = '';
+            this.feed = [...filled, ...this.feed.filter((g) => !filled.some((n) => n.id === g.id))];
+            const pending = filled.filter((g) => g.state === 'pending');
+            pending.forEach((g) => this.poller.watch(g.id));
+            if (!pending.length) this.refreshCredits();
+            this.$nextTick(() => {
+                const card = document.querySelector('[data-generation-id="' + CSS.escape(filled[0].id) + '"]');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
         },
         async refreshCredits() {
             await this.loadMagnificConfig();
@@ -631,14 +723,14 @@ function magnificStudio() {
         },
 
         /* ---- feed ---- */
-        async loadFeed(page = 1) {
+        async loadFeed(page = 1, { quiet = false } = {}) {
             const seq = ++this.feedSeq;
             this.feedLoading = true;
-            this.feedError = '';
+            if (!quiet) this.feedError = '';
             const q = new URLSearchParams({ page, limit: PAGE_SIZE });
             if (this.feedScope === 'mine') q.set('userId', this.user._id || this.user.id);
             if (this.feedClient) q.set('clientId', this.feedClient);
-            if (page === 1) this.feed = [];
+            if (page === 1 && !quiet) this.feed = [];
             try {
                 const list = M.normaliseList(await M.api('/generations?' + q.toString()), PAGE_SIZE);
                 if (seq !== this.feedSeq) return;
@@ -650,7 +742,7 @@ function magnificStudio() {
                 this.feedPages = list.pages;
                 items.filter((g) => g.state === 'pending').forEach((g) => this.poller.watch(g.id));
             } catch (e) {
-                if (seq === this.feedSeq) this.feedError = e.message;
+                if (seq === this.feedSeq && !quiet) this.feedError = e.message;
             } finally {
                 if (seq === this.feedSeq) this.feedLoading = false;
             }
@@ -677,12 +769,26 @@ function magnificStudio() {
             this.poller.watch(g.id);
         },
         actionBusy(id) { return !!this.busy[id]; },
-        async generationAction(g, path, flag, message) {
-            if (this.busy[g.id]) return;
+        isWide(g) { return g.state !== 'failed' && Math.max(g.outputs.length, g.state === 'pending' ? g.count : 0) > 2 && g.category !== 'audio'; },
+        gridColumns(g) {
+            const n = Math.max(g.outputs.length, g.state === 'pending' ? g.count : 0);
+            if (n < 2 || g.category === 'audio') return 'grid-cols-1';
+            return n === 2 ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-4';
+        },
+        isLongPrompt(prompt) { return String(prompt || '').length > 140 || String(prompt || '').split('\n').length > 3; },
+        /** Audio cannot go on a Concept, and Internal / Esirom work has no client to show it to. */
+        canSave(g, output) { return g.state === 'done' && output.kind !== 'audio' && g.clientId !== M.INTERNAL_CLIENT.id; },
+        outputSuffix(g, i) { return g.outputs.length > 1 ? ', result ' + (i + 1) : ''; },
+        conceptAction(g) { return g.conceptId ? 'Save to Concept' : 'Save as Concept'; },
+        async generationAction(g, index, path, flag, message) {
+            if (this.busy[g.id] || !this.canSaveOutput(index)) return;
             this.busy = Object.assign({}, this.busy, { [g.id]: true });
+            const output = g.outputs[index];
             try {
-                const data = await M.api('/generations/' + encodeURIComponent(g.id) + path, { method: 'POST', body: g.conceptId ? { conceptId: g.conceptId } : {} });
-                g[flag] = true;
+                const body = { outputIndex: index, outputUrl: output.url };
+                if (g.conceptId) body.conceptId = g.conceptId;
+                const data = await M.api('/generations/' + encodeURIComponent(g.id) + path, { method: 'POST', body });
+                output[flag] = true;
                 const concept = data.concept || (data.data && data.data.concept);
                 if (concept && M.idOf(concept)) {
                     g.conceptId = M.idOf(concept);
@@ -695,10 +801,21 @@ function magnificStudio() {
                 this.busy = Object.assign({}, this.busy, { [g.id]: false });
             }
         },
-        sendToContentBank(g) { return this.generationAction(g, '/save-to-content-bank', 'banked', 'Sent to the Content Bank.'); },
-        saveAsConcept(g) { return this.generationAction(g, '/save-to-concept', 'savedConcept', 'Saved to Concepts.'); },
-        useAsSource(g) {
-            const output = g.outputs[0];
+        sendToContentBank(g, index) { return this.generationAction(g, index, '/save-to-content-bank', 'banked', 'Saved to the Content Bank.'); },
+        saveAsConcept(g, index) { return this.generationAction(g, index, '/save-to-concept', 'savedConcept', 'Saved to Concepts.'); },
+        scrollToComposer() {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            document.querySelector('.hub-app-main').scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        useAsReference(g, output) {
+            if (this.category !== 'image_generate') this.selectCategory('image_generate');
+            if (!this.canUseReferences()) { this.showToast('This model does not take reference images. Choose another model first.', 'error'); return; }
+            if (!this.addReference(output.url, 'Generated image')) { this.showToast(this.refsError, 'error'); return; }
+            if (g.clientId && !this.clientId) this.clientId = g.clientId;
+            this.showToast('Added to your reference images.');
+            this.scrollToComposer();
+        },
+        useAsSource(g, output) {
             const category = output.kind === 'video' ? 'video' : 'image_edit';
             const fits = (tool) => M.inputSpec(category, tool, tool.models[0]).accept.indexOf(output.kind + '/') !== -1;
             const tool = this.toolsFor(category).find(fits);
@@ -706,21 +823,24 @@ function magnificStudio() {
             this.source = Object.assign(emptySource(), { url: output.url, name: 'Previous result', kind: output.kind });
             if (g.clientId) this.clientId = g.clientId;
             this.prompt = '';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            document.querySelector('.hub-app-main').scrollTo({ top: 0, behavior: 'smooth' });
+            this.scrollToComposer();
         },
         reuseSettings(g, scroll = true) {
             if (g.clientId && this.clientOptions().some((c) => c.id === g.clientId)) this.clientId = g.clientId;
             if (M.CATEGORIES.some((c) => c.id === g.category)) this.selectCategory(g.category, g.tool, g.model);
-            this.params = Object.assign({}, this.params, g.params);
+            this.resetParams(g.params);
+            this.restoreChoices(g);
             this.queueEstimate();
             this.prompt = g.prompt;
             this.conceptId = g.conceptId;
             this.conceptTitle = g.conceptTitle;
-            this.source = g.inputMediaUrl
+            const previous = g.referenceUrls.length ? g.referenceUrls : (g.inputMediaUrl ? [g.inputMediaUrl] : []);
+            this.refs = g.category === 'image_generate' ? previous.map((url) => ({ url, name: 'Previous reference' })) : [];
+            this.refsError = '';
+            this.source = g.category !== 'image_generate' && g.inputMediaUrl
                 ? Object.assign(emptySource(), { url: g.inputMediaUrl, name: 'Previous source', kind: M.outputKind(g.inputMediaUrl, '', g.category === 'video' ? '' : g.category) })
                 : emptySource();
-            if (scroll) document.querySelector('.hub-app-main').scrollTo({ top: 0, behavior: 'smooth' });
+            if (scroll) this.scrollToComposer();
         },
 
         /* ---- usage & audit ---- */
@@ -800,7 +920,7 @@ function magnificStudio() {
                 if (seq === this.usageSeq) this.usage = this.normaliseUsage(data);
             } catch (e) {
                 if (seq === this.usageSeq) {
-                    this.usageError = e.message;
+                    this.usageError = e.status === 403 && !this.isAdmin() ? 'The server is not sharing team usage with your role yet. Ask an admin to check the Hub backend is up to date.' : e.message;
                     this.usage = { staff: [], clients: [], tools: [], summary: {} };
                 }
             } finally {
@@ -808,6 +928,7 @@ function magnificStudio() {
             }
         },
         async saveLimit(row, enabled = row.enabled) {
+            if (!this.isAdmin()) return;
             const draft = String(row.capDraft ?? '').trim();
             const cap = draft === '' ? null : Number(draft);
             if (cap !== null && (!Number.isFinite(cap) || cap < 0)) {
@@ -828,12 +949,19 @@ function magnificStudio() {
             }
         },
         toggleEnabled(row) {
+            if (!this.isAdmin()) return;
             // Flipping the switch must not also commit a cap the admin is still typing.
             const draft = row.capDraft;
             row.capDraft = row.cap === null ? '' : row.cap;
             const done = this.saveLimit(row, !row.enabled);
             row.capDraft = draft;
             return done;
+        },
+        /** Everyone sees the whole log, so this includes clients outside a person's own brands. */
+        auditClients() {
+            const own = this.clientOptions();
+            const others = this.usage.clients.filter((r) => !own.some((c) => c.id === r.key)).map((r) => ({ id: r.key, name: r.name }));
+            return [...own, ...others].sort((a, b) => a.name.localeCompare(b.name));
         },
         auditTools() {
             const categories = this.audit.category ? [this.audit.category] : M.CATEGORIES.map((c) => c.id);
@@ -850,7 +978,7 @@ function magnificStudio() {
             const seq = ++this.audit.seq;
             this.audit.loading = true;
             this.audit.error = '';
-            const q = new URLSearchParams({ month: this.month, page, limit: AUDIT_PAGE_SIZE });
+            const q = new URLSearchParams({ month: this.month, page, limit: AUDIT_PAGE_SIZE, scope: 'team' });
             ['search', 'userId', 'clientId', 'category', 'tool', 'status'].forEach((k) => { if (this.audit[k]) q.set(k, this.audit[k]); });
             try {
                 const list = M.normaliseList(await M.api('/generations?' + q.toString()), AUDIT_PAGE_SIZE);
