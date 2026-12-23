@@ -1,5 +1,19 @@
 [
   {
+    "id": 42,
+    "title": "Stock library and earlier Magnific history",
+    "version": "2.9.0",
+    "description": "Magnific Studio has two new tabs. Stock lets you search and download Magnific's stock photos, vectors, PSDs, templates, icons, videos and music without leaving the Hub. Earlier Magnific history has everything made on magnific.com under the shared Esirom account, ready to download.",
+    "date": "2026-12-23",
+    "highlights": [
+      "Search stock by type, orientation and AI-generated or not",
+      "Every stock download is logged under your name",
+      "Find past creations by prompt, date, type or tool",
+      "Past creations are not assigned to a staff member"
+    ],
+    "type": "feature"
+  },
+  {
     "id": 41,
     "title": "More control in Magnific Studio, and usage for the whole team",
     "version": "2.8.0",
