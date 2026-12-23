@@ -1,5 +1,19 @@
 [
   {
+    "id": 41,
+    "title": "More control in Magnific Studio, and usage for the whole team",
+    "version": "2.8.0",
+    "description": "Magnific Studio now has the controls you know from the Magnific website: several images at once, a searchable list of models and sizes, styles, up to 12 reference images and a brush for retouching. Usage & Audit is open to all staff, while caps and access stay with admins.",
+    "date": "2026-12-23",
+    "highlights": [
+      "Make up to 12 images at once, or send one prompt to up to four models",
+      "Search models and sizes, pick a style or enter your own pixel size",
+      "Paint the part of an image to replace or erase",
+      "Usage & Audit is visible to all staff"
+    ],
+    "type": "feature"
+  },
+  {
     "id": 40,
     "title": "Magnific Studio and Generate with Magnific on Concepts",
     "version": "2.7.0",

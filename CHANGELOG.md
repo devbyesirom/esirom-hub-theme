@@ -5,6 +5,17 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-23
+
+Needs backend 1.15.0. On 1.14.0 the page still loads, but styles, several results per request, several models at once and team access to usage are not available.
+
+- **Image generation**: choose 1, 2, 4, 8 or 12 images (1 by default), search models by provider, send one prompt to up to four models, search sizes or enter custom pixels, pick resolution, quality and a style, and attach up to 12 reference images. Negative prompt, seed, transparent background, thinking level and Google Search are under Advanced options where the model supports them.
+- **Results**: every image in a set is shown, each with Download, Use as reference, Save to Concept, Save to Content Bank and Edit. On Concepts, staff choose which image of a set goes to the designer or client.
+- **Image editing**: paint the area to replace or erase, plus detailed controls for upscaling, skin and expand.
+- **Video and audio**: two videos at once, end frame, sound effects, negative prompt, camera motion and more shapes; sound effect variations, loop and prompt influence.
+- **Usage & Audit for all staff**: everyone on the team can see it (never clients). Only admins can change caps and access.
+- **Blocked attempts** stay in the feed, Concept history and audit log with their full prompt. Generations and prompts cannot be deleted, hidden or archived.
+
 ## [2.7.0] - 2026-12-22
 
 Needs backend 1.14.0 (`/api/magnific/*`). Create a WordPress page with the slug `magnific-studio` and assign it the **Magnific Studio** template.
