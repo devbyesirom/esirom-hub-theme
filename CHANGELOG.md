@@ -5,6 +5,12 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.1] - 2026-12-23
+
+With backend 1.16.0, Save to Concept, Save to Content Bank and sending to the designer or client work on every image of a set. On 1.15.0 they stay limited to the first image.
+
+- **Magnific Studio**: when a set was made for a Concept, sending another image to the Content Bank replaces the one before. The replaced image is no longer shown as being in the Content Bank, so it can be chosen again.
+
 ## [2.8.0] - 2026-12-23
 
 Needs backend 1.15.0. On 1.14.0 the page still loads, but styles, several results per request, several models at once and team access to usage are not available.

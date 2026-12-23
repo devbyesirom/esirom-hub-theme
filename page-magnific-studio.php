@@ -791,6 +791,11 @@ function magnificStudio() {
                 output[flag] = true;
                 const concept = data.concept || (data.data && data.data.concept);
                 if (concept && M.idOf(concept)) {
+                    // A Concept shows the client one image of a set, so the one it had before can be chosen again.
+                    if (flag === 'banked') {
+                        g.outputs.forEach((o) => { if (o !== output && o.banked === M.idOf(concept)) o.banked = false; });
+                        output.banked = M.idOf(concept);
+                    }
                     g.conceptId = M.idOf(concept);
                     g.conceptTitle = concept.title || g.conceptTitle;
                 }
