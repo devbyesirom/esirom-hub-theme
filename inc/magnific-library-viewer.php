@@ -35,24 +35,35 @@ if (!defined('ABSPATH')) {
                             <?php include get_template_directory() . '/inc/magnific-stock-badges.php'; ?>
                             <p x-show="item.author" class="text-sm text-gray-600 dark:text-gray-400" x-text="'By ' + item.author"></p>
                             <a x-show="item.page" :href="item.page || null" target="_blank" rel="noopener noreferrer" class="block text-sm text-indigo-700 dark:text-indigo-300 underline">View on magnific.com</a>
-                            <?php $mg_client_testid = 'mg-viewer-client'; include get_template_directory() . '/inc/magnific-stock-client.php'; ?>
-                            <label x-show="item.formats.length > 1" class="block w-full sm:w-64">
-                                <span class="hub-label">Format</span>
-                                <select class="hub-select w-full" data-testid="mg-viewer-format" @change="item.format = $event.target.value">
-                                    <option value="" :selected="!item.format">Best available</option>
-                                    <template x-for="f in item.formats" :key="f"><option :value="f" :selected="f === item.format" x-text="f.toUpperCase()"></option></template>
-                                </select>
-                            </label>
+                            <div x-show="stockChoices(item).length" class="grid grid-cols-2 gap-2">
+                                <template x-for="c in stockChoices(item)" :key="c.name">
+                                    <label class="block min-w-0">
+                                        <span class="hub-label" x-text="c.label"></span>
+                                        <select class="hub-select w-full" :data-choice="c.name" @change="item.choice[c.name] = $event.target.value">
+                                            <option value="" :selected="!item.choice[c.name]" x-text="c.any"></option>
+                                            <template x-for="o in c.options" :key="o.value"><option :value="o.value" :selected="o.value === item.choice[c.name]" x-text="o.label"></option></template>
+                                        </select>
+                                    </label>
+                                </template>
+                            </div>
                             <p x-show="view.error" class="hub-alert hub-alert--error" role="alert" data-testid="mg-viewer-error" x-text="view.error"></p>
                             <p x-show="stockLimitReached() && !view.error" class="hub-alert hub-alert--warning" x-text="limitReachedText()"></p>
                             <?php include get_template_directory() . '/inc/magnific-stock-download.php'; ?>
-                            <button type="button" x-show="canReferenceStock(item)" class="hub-btn hub-btn--secondary hub-btn--sm hub-btn--block" :disabled="!!item.busy || stockLimitReached()" @click="stockAsReference(item)" data-testid="mg-stock-reference" x-text="item.busy === 'reference' ? 'Adding…' : 'Use as reference'"></button>
-                            <div x-show="canBankStock(item)" class="space-y-1">
-                                <button type="button" class="hub-btn hub-btn--secondary hub-btn--sm hub-btn--block" :disabled="!!item.busy || stockLimitReached() || !bankClientChosen() || item.bankedFor === stockClient" @click="stockToContentBank(item)" data-testid="mg-stock-bank" x-text="item.busy === 'bank' ? 'Saving…' : bankClientChosen() && item.bankedFor === stockClient ? 'In Content Bank' : 'Save to Content Bank'"></button>
-                                <p class="text-xs text-gray-600 dark:text-gray-400" x-text="bankClientChosen() ? 'The client can see what is in their Content Bank.' : 'Choose a client to save this to their Content Bank.'"></p>
+                            <p class="text-xs text-gray-600 dark:text-gray-400" x-text="'Each download is logged under your name.' + (allowanceText() ? ' ' + allowanceText() + '.' : '')" data-testid="mg-viewer-log-note"></p>
+
+                            <div x-show="canBankStock(item)" class="space-y-2 border-t border-gray-200 dark:border-gray-700 pt-3">
+                                <label class="block">
+                                    <span class="hub-label">Save for a client</span>
+                                    <select class="hub-select w-full" data-testid="mg-viewer-client" @change="stockClient = $event.target.value">
+                                        <option value="" :selected="!stockClient">Choose a client…</option>
+                                        <template x-for="c in stockClients()" :key="c.id"><option :value="c.id" :selected="c.id === stockClient" x-text="c.name"></option></template>
+                                    </select>
+                                </label>
+                                <button type="button" class="hub-btn hub-btn--secondary hub-btn--sm hub-btn--block" :disabled="cannotTake(item) || !stockClient || item.bankedFor === stockClient" @click="stockToContentBank(item)" data-testid="mg-stock-bank" x-text="item.busy === 'bank' ? 'Saving…' : stockClient && item.bankedFor === stockClient ? 'In Content Bank' : 'Save to Content Bank'"></button>
+                                <button type="button" x-show="canReferenceStock(item)" class="hub-btn hub-btn--secondary hub-btn--sm hub-btn--block" :disabled="cannotTake(item) || !stockClient" @click="stockAsReference(item)" data-testid="mg-stock-reference" x-text="item.busy === 'reference' ? 'Adding…' : 'Use as reference'"></button>
+                                <p class="text-xs text-gray-600 dark:text-gray-400">Saving counts as a download. <span x-text="canReferenceStock(item) ? 'The client is told about anything new in their Content Bank. A reference is also kept in their brand assets.' : 'The client is told about anything new in their Content Bank.'"></span></p>
                                 <a x-show="item.bankedConcept" :href="item.bankedConcept ? conceptLink(item.bankedConcept) : null" class="block text-xs text-indigo-700 dark:text-indigo-300 underline">Open the Concept</a>
                             </div>
-                            <p class="text-xs text-gray-600 dark:text-gray-400" x-text="[logText(), limitText() ? limitText() + '.' : ''].filter(Boolean).join(' ')"></p>
                         </div>
                     </template>
                     <template x-if="view.source === 'history'">

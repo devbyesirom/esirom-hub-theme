@@ -3,175 +3,99 @@
  *
  * Adds HubMagnific.library(): Alpine state and methods merged into the page
  * component with Object.assign, so it has no getters. Load after js/magnific.js.
+ * Uses /api/magnific/stock, /history and /admin/stock-log (backend 1.18.0).
  *
- * Earlier history is read-only. Nothing here deletes, hides or archives a
- * creation or a logged download, and no such call may be added.
+ * Earlier history and the stock log are read-only. Nothing here deletes, hides
+ * or archives anything, and no such call may be added.
  */
 (function () {
     'use strict';
 
     var M = window.HubMagnific;
     var BACKEND_VERSION = '1.18.0';
-    var STOCK_PAGE_SIZE = 24;
-    var HISTORY_PAGE_SIZE = 24;
+    var PAGE_SIZE = 24;
+    var LOG_PAGE_SIZE = 15;
 
-    // Every server route these two sections use, relative to /api/magnific.
-    var ROUTES = {
-        stockSearch: function () { return '/stock/search'; },
-        stockDownload: function (item) { return stockItemPath(item) + '/download'; },
-        stockToContentBank: function (item) { return stockItemPath(item) + '/save-to-content-bank'; },
-        stockAsReference: function (item) { return stockItemPath(item) + '/use-as-reference'; },
-        history: function () { return '/history'; },
-        historyDownload: function (item) { return '/history/' + encodeURIComponent(item.id) + '/download'; }
+    // What each filter shows when it is not in use. The server says which filters a type has.
+    var ANY = {
+        orientation: 'Any orientation', contentType: 'Any content', license: 'Any licence', people: 'People: any', color: 'Any colour',
+        period: 'Any date', ai: 'AI: any', resolution: 'Any resolution', topic: 'Any topic', shape: 'Any icon style'
     };
+    var FREE_TEXT = { genre: 'Genre, e.g. Rock', mood: 'Mood, e.g. Happy', category: 'Category, e.g. rain-and-storm' };
+    var OPTION_LABELS = {
+        contentType: { photo: 'Photos', vector: 'Vectors', psd: 'PSDs', template: 'Templates', mockup: 'Mockups', footage: 'Footage', motion_graphics: 'Motion graphics', standard: 'Standard', animated: 'Animated', sticker: 'Stickers', uicon: 'Interface icons' },
+        license: { free: 'Free only', premium: 'Premium only' },
+        people: { include: 'With people', exclude: 'Without people' },
+        color: { gray: 'Grey', 'solid-black': 'Solid black', multicolor: 'Multicolour' },
+        ai: { only: 'AI-generated only', excluded: 'No AI-generated' },
+        shape: { fill: 'Filled', 'lineal-color': 'Outline with colour', 'hand-drawn': 'Hand-drawn' },
+        resolution: { 720: '720p', 1080: '1080p', '2k': '2K', '4k': '4K' },
+        period: { '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', 'last-semester': 'Last six months', 'three-months': 'Last three months', 'six-months': 'Last six months', 'one-year': 'Last year' },
+        imageSize: { small: 'Small (1000px)', medium: 'Medium (1500px)', large: 'Large (2000px)', original: 'Original' }
+    };
+    var ONE_OF = { image: 'Image', photo: 'Photo', vector: 'Vector', psd: 'PSD', template: 'Template', mockup: 'Mockup', video: 'Video', icon: 'Icon', music: 'Music', sfx: 'Sound effect' };
+    var MEDIA = { image: 'image', icon: 'image', video: 'video', music: 'audio', sfx: 'audio' };
+    var HISTORY_TYPES = [{ id: 'image', label: 'Images' }, { id: 'video', label: 'Videos' }, { id: 'audio', label: 'Audio' }, { id: 'other', label: 'Other' }];
 
-    function stockItemPath(item) {
-        return '/stock/' + encodeURIComponent(item.type) + '/' + encodeURIComponent(item.id);
+    function optionLabel(name, value) {
+        var known = OPTION_LABELS[name] && OPTION_LABELS[name][value];
+        if (known) return known;
+        var words = String(value).replace(/[_-]+/g, ' ');
+        return words.charAt(0).toUpperCase() + words.slice(1);
+    }
+    function optionList(name, values) {
+        return values.map(function (v) { return { value: String(v), label: optionLabel(name, v) }; });
     }
 
-    function filter(key, any, options) {
-        return { key: key, any: any, options: options.map(function (o) { return { value: o[0], label: o[1] }; }) };
+    function webUrl(v) { return typeof v === 'string' && /^https?:\/\//i.test(v) ? v : ''; }
+
+    function clock(seconds) {
+        var s = M.num(seconds);
+        return s === null ? '' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
     }
 
-    var ORIENTATION = filter('orientation', 'Any orientation', [['landscape', 'Landscape'], ['portrait', 'Portrait'], ['square', 'Square'], ['panoramic', 'Panoramic']]);
-    var AI = filter('ai', 'AI: any', [['only', 'AI-generated only'], ['excluded', 'No AI-generated']]);
-    var LICENCE = filter('license', 'Any licence', [['free', 'Free only'], ['premium', 'Premium only']]);
-    var PEOPLE = filter('people', 'People: any', [['include', 'With people'], ['exclude', 'Without people']]);
-    var COLOUR = filter('color', 'Any colour', ['black', 'blue', 'cyan', 'gray', 'green', 'orange', 'pink', 'purple', 'red', 'white', 'yellow'].map(function (c) {
-        return [c, c === 'gray' ? 'Grey' : M.humanise(c)];
-    }));
-    var ORDER = filter('order', 'Most relevant', [['recent', 'Newest first']]);
-    var ICON_SHAPE = filter('shape', 'Any icon style', [['outline', 'Outline'], ['fill', 'Filled'], ['lineal-color', 'Outline with colour'], ['hand-drawn', 'Hand-drawn']]);
-    var FOOTAGE = filter('category', 'Any footage', [['footage', 'Footage'], ['motion_graphics', 'Motion graphics']]);
-
-    // Used unless the server sends its own filters for a type.
-    var STOCK_TYPES = [
-        { id: 'photo', label: 'Photos', one: 'Photo', media: 'image', filters: [ORIENTATION, AI, LICENCE, PEOPLE, COLOUR, ORDER] },
-        { id: 'vector', label: 'Vectors', one: 'Vector', media: 'image', filters: [ORIENTATION, AI, LICENCE, COLOUR, ORDER] },
-        { id: 'psd', label: 'PSDs', one: 'PSD', media: 'image', filters: [ORIENTATION, AI, LICENCE, COLOUR, ORDER] },
-        { id: 'template', label: 'Templates', one: 'Template', media: 'image', filters: [ORIENTATION, AI, LICENCE, COLOUR, ORDER] },
-        { id: 'icon', label: 'Icons', one: 'Icon', media: 'image', filters: [ICON_SHAPE, LICENCE, ORDER] },
-        { id: 'video', label: 'Videos', one: 'Video', media: 'video', filters: [ORIENTATION, AI, LICENCE, FOOTAGE, ORDER] },
-        { id: 'music', label: 'Music', one: 'Music', media: 'audio', filters: [ORDER] },
-        { id: 'sound_effect', label: 'Sound effects', one: 'Sound effect', media: 'audio', filters: [ORDER] }
-    ];
-
-    var HISTORY_KINDS = [{ id: 'image', label: 'Images' }, { id: 'video', label: 'Videos' }, { id: 'audio', label: 'Audio' }];
-
-    function stockType(id) {
-        return STOCK_TYPES.filter(function (t) { return t.id === id; })[0] || null;
-    }
-
-    /* ---------- reading replies ---------- */
-
-    function webUrl(v) {
-        return typeof v === 'string' && /^https?:\/\//i.test(v) ? v : '';
-    }
-
-    function firstUrl(v) {
-        var first = Array.isArray(v) ? v[0] : v;
-        return webUrl(first && typeof first === 'object' ? first.url : first);
-    }
-
-    function nameOf(v) {
-        return v && typeof v === 'object' ? String(v.name || '') : String(v || '');
-    }
-
-    /** One page of a list, and what to send for the page after it (null on the last). */
-    function normalisePage(data, page, normalise) {
-        var root = data && data.data && !Array.isArray(data.data) ? data.data : (data || {});
-        var list = M.pick(root, ['items', 'results', 'data', 'creations', 'history']);
-        var paging = root.pagination || (root.meta && root.meta.pagination) || root;
-        var cursor = M.pick(paging, ['nextCursor', 'next_cursor']);
-        var pages = M.num(M.pick(paging, ['pages', 'totalPages', 'total_pages']));
-        var more = M.pick(paging, ['hasMore', 'has_more']);
-        var next = null;
-        if (cursor && more !== false) next = { cursor: cursor };
-        else if (pages !== null ? page < pages : more === true) next = { page: page + 1 };
+    /** The parts of a stock item that its details can fill in or correct. */
+    function stockFacts(raw) {
+        var thumbnail = webUrl(raw.thumbnailUrl);
         return {
-            items: (Array.isArray(list) ? list : []).map(normalise).filter(function (i) { return i.id; }),
-            total: M.num(M.pick(paging, ['total', 'totalItems', 'total_items'])),
-            next: next
-        };
-    }
-
-    function normaliseStockItem(raw, type) {
-        var own = String(M.pick(raw, ['type', 'contentType']) || '');
-        var kind = stockType(own) ? own : type;
-        var id = M.idOf(raw);
-        var licence = String(M.pick(raw, ['license', 'licence']) || '').toLowerCase();
-        var premium = M.pick(raw, ['premium', 'isPremium', 'is_premium']);
-        var ai = M.pick(raw, ['aiGenerated', 'isAiGenerated', 'is_ai_generated']);
-        var formats = M.pick(raw, ['formats', 'availableFormats']);
-        var thumbnail = webUrl(M.pick(raw, ['thumbnailUrl', 'thumbnail_url', 'coverUrl', 'cover_url'])) || firstUrl(raw.thumbnails);
-        return {
-            key: kind + ':' + id,
-            id: id,
-            type: kind,
-            media: (stockType(kind) || STOCK_TYPES[0]).media,
-            title: String(M.pick(raw, ['title', 'name']) || 'Untitled'),
+            title: raw.title || 'Untitled',
+            author: raw.author || '',
+            page: webUrl(raw.pageUrl),
             thumbnail: thumbnail,
-            preview: webUrl(M.pick(raw, ['previewUrl', 'preview_url'])) || firstUrl(raw.previews) || thumbnail,
-            page: webUrl(M.pick(raw, ['pageUrl', 'page_url', 'url'])),
-            author: nameOf(M.pick(raw, ['author', 'artist'])),
-            duration: String(M.pick(raw, ['duration', 'time']) || ''),
-            premium: premium === undefined ? (licence ? licence === 'premium' : null) : !!premium,
-            ai: ai === true,
-            formats: Array.isArray(formats) ? formats.map(String) : [],
-            format: '',
-            broken: false, busy: '', logged: false, file: null, bankedFor: '', bankedConcept: ''
+            preview: webUrl(raw.previewUrl) || thumbnail,
+            contentType: raw.contentType || '',
+            license: raw.license || '',
+            ai: typeof raw.isAiGenerated === 'boolean' ? raw.isAiGenerated : null,
+            duration: clock(raw.durationSeconds),
+            formats: raw.formats || [],
+            versions: raw.versions || []
         };
     }
 
-    function normaliseHistoryItem(raw) {
-        var id = String(M.pick(raw, ['creationId', 'creation_id']) || M.idOf(raw));
-        var kind = String(M.pick(raw, ['type', 'kind', 'mediaType']) || '').toLowerCase();
-        var tool = String(M.pick(raw, ['tool', 'toolId']) || '');
-        var thumbnail = webUrl(M.pick(raw, ['thumbnailUrl', 'thumbnail_url']));
-        var preview = webUrl(M.pick(raw, ['previewUrl', 'preview_url'])) || (kind === 'image' ? thumbnail : '');
+    function stockItem(raw) {
+        return Object.assign({
+            key: raw.type + ':' + raw.id, id: String(raw.id), type: raw.type, media: MEDIA[raw.type] || 'image',
+            choice: {}, detailed: false, broken: false, busy: '', logged: false, files: [], bankedFor: '', bankedConcept: ''
+        }, stockFacts(raw));
+    }
+
+    function historyItem(raw) {
+        var thumbnail = webUrl(raw.thumbnailUrl);
         return {
-            key: 'history:' + id,
-            id: id,
-            media: ['image', 'video', 'audio'].indexOf(kind) !== -1 ? kind : (preview ? M.outputKind(preview) : 'other'),
-            title: String(raw.title || ''),
-            prompt: String(M.pick(raw, ['prompt', 'promptText']) || ''),
-            tool: String(M.pick(raw, ['toolLabel', 'toolName']) || M.humanise(tool)),
-            model: String(M.pick(raw, ['modelLabel', 'modelName']) || M.humanise(raw.model)),
-            thumbnail: thumbnail,
-            preview: preview,
-            createdAt: M.pick(raw, ['createdAt', 'created_at']) || '',
-            broken: false, busy: '', file: null
+            key: 'history:' + raw._id, id: String(raw._id), media: raw.type || 'other',
+            uploaded: raw.kind === 'upload', downloadable: raw.downloadable !== false,
+            title: raw.title || '', prompt: raw.prompt || '', tool: M.humanise(raw.tool), createdAt: raw.createdAt || '',
+            thumbnail: thumbnail, preview: webUrl(raw.previewUrl) || thumbnail,
+            broken: false, busy: '', files: []
         };
     }
 
-    function normaliseTools(data) {
-        var root = data && data.data && !Array.isArray(data.data) ? data.data : (data || {});
-        var list = root.tools || (root.filters && root.filters.tools);
-        if (!Array.isArray(list)) return null;
-        return list.map(function (t) {
-            var id = String(typeof t === 'object' && t ? M.pick(t, ['id', 'value', 'tool', '_id']) || '' : t || '');
-            return { id: id, label: (t && t.label) || M.humanise(id) };
-        }).filter(function (t) { return t.id; });
-    }
-
-    /** Today's stock downloads: { limit, remaining, resetsAt }, or null when the server sends no limit. */
-    function normaliseLimit(data) {
-        var root = data && data.data && !Array.isArray(data.data) ? Object.assign({}, data.data, data) : (data || {});
-        var raw = M.pick(root, ['downloads', 'downloadLimit', 'quota']);
-        if (!raw || typeof raw !== 'object') return null;
-        var limit = M.num(M.pick(raw, ['limit', 'dailyLimit']));
-        var used = M.num(M.pick(raw, ['used', 'usedToday']));
-        var remaining = M.num(raw.remaining);
-        if (remaining === null && limit !== null && used !== null) remaining = limit - used;
-        if (remaining === null) return null;
-        return { limit: limit, remaining: Math.max(0, remaining), resetsAt: M.pick(raw, ['resetsAt', 'resetAt']) || '' };
-    }
-
-    function fileOf(data) {
-        var root = data && data.data && !Array.isArray(data.data) ? data.data : (data || {});
-        var url = webUrl(M.pick(root, ['url', 'downloadUrl']));
-        if (!url) throw new Error('The server did not send a file back. Try again in a moment.');
-        return { url: M.downloadUrl(url), source: url, name: String(M.pick(root, ['filename', 'fileName']) || '') };
+    function filesOf(data) {
+        var files = (data.files && data.files.length ? data.files : [data])
+            .filter(function (f) { return webUrl(f.url); })
+            .map(function (f) { return { url: f.url, name: f.filename || '' }; });
+        if (!files.length) throw new Error('The server did not send a file back. Try again in a moment.');
+        return files;
     }
 
     /** The file is on another domain, so it opens in a new tab in case the browser shows it rather than saving it. */
@@ -188,43 +112,31 @@
 
     function library() {
         return {
-            stock: { type: 'photo', query: '', filters: {}, searched: '', items: [], next: null, page: 1, loading: false, error: '', missing: false, seq: 0 },
-            stockClient: '', stockLimit: null,
-            history: { search: '', from: '', to: '', kind: '', tool: '', tools: [], items: [], next: null, page: 1, total: null, loaded: false, loading: false, error: '', missing: false, seq: 0 },
+            stock: { types: [], options: {}, type: 'image', query: '', order: '', filters: {}, started: false, items: [], next: null, page: 1, loading: false, error: '', missing: false, configError: '', seq: 0 },
+            stockClient: '', allowance: null,
+            history: { search: '', from: '', to: '', type: '', kind: '', tool: '', tools: [], items: [], next: null, page: 1, total: null, loaded: false, loading: false, error: '', missing: false, seq: 0 },
+            stockLog: { items: [], page: 1, pages: 1, total: null, search: '', action: '', loading: false, error: '', missing: false, seq: 0 },
             viewer: null, viewerReturn: null,
 
             /* ---- shared ---- */
-            openStock() { this.tab = 'stock'; },
-            openHistory() {
-                this.tab = 'history';
-                if (!this.history.loaded && !this.history.loading) this.loadHistory();
-            },
             missingText(what) { return what + ' is not on the server yet. It needs Hub backend ' + BACKEND_VERSION + ' or later.'; },
-            async loadPage(section, more, query, normalise) {
+            async loadPage(section, more, path, params, normalise) {
                 const seq = ++section.seq;
                 const page = more ? section.page + 1 : 1;
-                section.loading = true;
-                section.error = '';
-                section.missing = false;
-                if (!more) Object.assign(section, { items: [], next: null });
-                const q = new URLSearchParams(Object.assign({}, query.params, more ? section.next : (section === this.history ? { page: 1 } : {})));
+                Object.assign(section, { loading: true, error: '', missing: false }, more ? {} : { items: [], next: null });
+                const q = new URLSearchParams({ limit: PAGE_SIZE });
+                Object.entries(Object.assign({}, params, more ? section.next : {})).forEach(([k, v]) => { if (v) q.set(k, v); });
                 try {
-                    const data = await M.api(query.path + '?' + q.toString());
-                    if (seq !== section.seq) return null;
-                    const result = normalisePage(data, page, normalise);
+                    const data = await M.api(path + '?' + q.toString());
+                    if (seq !== section.seq) return;
                     const known = more ? section.items : [];
-                    Object.assign(section, {
-                        items: known.concat(result.items.filter((n) => !known.some((i) => i.key === n.key))),
-                        next: result.next, page
-                    });
-                    if (result.total !== null || !more) section.total = result.total;
-                    return data;
+                    const added = (data.items || []).map(normalise).filter((n) => !known.some((i) => i.key === n.key));
+                    const next = data.nextCursor ? { cursor: data.nextCursor } : (page < (data.pages || 1) ? { page: page + 1 } : null);
+                    Object.assign(section, { items: known.concat(added), next, page, total: M.num(data.total) });
                 } catch (e) {
-                    if (seq === section.seq) {
-                        if (e.status === 404) section.missing = true;
-                        else section.error = e.message;
-                    }
-                    return null;
+                    if (seq !== section.seq) return;
+                    if (e.status === 404) section.missing = true;
+                    else section.error = e.message;
                 } finally {
                     if (seq === section.seq) section.loading = false;
                 }
@@ -232,6 +144,7 @@
             openViewer(source, item) {
                 this.viewerReturn = document.activeElement;
                 this.viewer = { source, item, error: '' };
+                if (source === 'stock') this.loadStockDetails(item);
                 this.$nextTick(() => { const d = document.querySelector('[data-mg-viewer]'); if (d) d.focus(); });
             },
             closeViewer() {
@@ -252,135 +165,186 @@
                 try {
                     await run();
                 } catch (e) {
-                    const limit = normaliseLimit(e.data);
-                    if (limit) this.stockLimit = limit;
-                    this.libraryError(item, limit && !limit.remaining ? this.limitReachedText() : e.message);
+                    if (e.data && e.data.code === 'stock_daily_limit') this.allowance = Object.assign({ dailyLimit: null }, this.allowance, { remainingToday: 0 });
+                    this.libraryError(item, e.message);
                 } finally {
                     item.busy = '';
                 }
             },
 
-            /* ---- stock ---- */
-            stockConfig() { return (this.mgConfig && this.mgConfig.stock) || {}; },
-            stockTypes() {
-                const offered = this.stockConfig().types;
-                return Array.isArray(offered) && offered.length ? STOCK_TYPES.filter((t) => offered.includes(t.id)) : STOCK_TYPES;
+            /* ---- stock: searching ---- */
+            openStock() {
+                this.tab = 'stock';
+                this.loadStockConfig();
             },
-            stockTypeLabel(id) { const t = stockType(id); return t ? t.one : ''; },
+            /** Also refreshes how many downloads the team has left. */
+            async loadStockConfig() {
+                const s = this.stock;
+                s.configError = '';
+                try {
+                    const data = await M.api('/stock/config');
+                    s.types = data.types || [];
+                    s.options = data.downloadOptions || {};
+                    s.missing = false;
+                    this.allowance = data.allowance || null;
+                } catch (e) {
+                    if (e.status === 404) s.missing = true;
+                    else s.configError = e.message;
+                }
+            },
+            stockType(id) { return this.stock.types.find((t) => t.id === (id || this.stock.type)) || { filters: [] }; },
+            stockTypeLabel(type, contentType) { return (type === 'image' && ONE_OF[contentType]) || ONE_OF[type] || ''; },
             stockFilters() {
-                const sent = (this.stockConfig().filters || {})[this.stock.type];
-                if (!Array.isArray(sent)) return stockType(this.stock.type).filters;
-                return sent.filter((f) => f && f.key && Array.isArray(f.options)).map((f) => ({ key: f.key, any: f.any || f.label || M.humanise(f.key), options: f.options }));
+                return this.stockType().filters.map((f) => ({
+                    name: f.name,
+                    any: ANY[f.name] || FREE_TEXT[f.name] || optionLabel('', f.name),
+                    options: f.options ? optionList(f.name, f.options) : null
+                }));
             },
             selectStockType(id) {
-                if (this.stock.type === id) return;
-                this.stock.type = id;
-                const kept = {};
-                this.stockFilters().forEach((f) => {
-                    const value = this.stock.filters[f.key];
-                    if (f.options.some((o) => o.value === value)) kept[f.key] = value;
-                });
-                this.stock.filters = kept;
-                this.refreshStock();
-            },
-            setStockFilter(key, value) {
-                this.stock.filters = Object.assign({}, this.stock.filters, { [key]: value });
-                this.refreshStock();
-            },
-            refreshStock() {
-                if (this.stock.searched && this.stock.query.trim()) return this.searchStock();
-                Object.assign(this.stock, { seq: this.stock.seq + 1, items: [], next: null, searched: '', loading: false, error: '' });
-            },
-            async searchStock(more = false) {
                 const s = this.stock;
-                if (!more) s.searched = s.query.trim();
-                if (!s.searched || (more && (s.loading || !s.next))) return;
-                const type = s.type;
-                const params = { type, query: s.searched, limit: STOCK_PAGE_SIZE };
-                Object.keys(s.filters).forEach((k) => { if (s.filters[k]) params[k] = s.filters[k]; });
-                const data = await this.loadPage(s, more, { path: ROUTES.stockSearch(), params }, (raw) => normaliseStockItem(raw, type));
-                const limit = normaliseLimit(data);
-                if (limit) this.stockLimit = limit;
+                if (s.type === id) return;
+                s.type = id;
+                const kept = {};
+                this.stockType().filters.forEach((f) => {
+                    if (f.options && f.options.includes(s.filters[f.name])) kept[f.name] = s.filters[f.name];
+                });
+                s.filters = kept;
+                this.refreshStock();
             },
-            stockLimitReached() {
-                const l = this.stockLimit;
-                if (!l || l.remaining > 0) return false;
-                return !(l.resetsAt && new Date(l.resetsAt) <= new Date());
+            setStockFilter(name, value) {
+                this.stock.filters = Object.assign({}, this.stock.filters, { [name]: value.trim() });
+                this.refreshStock();
             },
-            limitText() {
-                const l = this.stockLimit;
-                if (!l) return '';
-                return M.formatCredits(l.remaining) + (l.limit !== null ? ' of ' + M.formatCredits(l.limit) : '') + ' stock downloads left today';
+            needsStockQuery() { return !!this.stockType().needsSearch && !this.stock.query.trim(); },
+            refreshStock() {
+                const s = this.stock;
+                if (s.started && !this.needsStockQuery()) return this.searchStock();
+                Object.assign(s, { seq: s.seq + 1, started: false, items: [], next: null, loading: false, error: '' });
             },
+            searchStock(more = false) {
+                const s = this.stock;
+                if (more ? s.loading || !s.next : this.needsStockQuery()) return;
+                // Load more has to repeat the search it continues, whatever has been typed since.
+                if (!more) s.sent = Object.assign({ type: s.type, q: s.query.trim(), order: s.order }, s.filters);
+                s.started = true;
+                return this.loadPage(s, more, '/stock/search', s.sent, stockItem);
+            },
+            async loadStockDetails(item) {
+                if (item.detailed) return;
+                try {
+                    const data = await M.api(this.stockPath(item));
+                    const facts = stockFacts(data.item);
+                    if (facts.ai === null) facts.ai = item.ai;
+                    if (!facts.thumbnail) { facts.thumbnail = item.thumbnail; facts.preview = facts.preview || item.preview; }
+                    Object.assign(item, facts, { detailed: true });
+                    if (data.allowance) this.allowance = data.allowance;
+                } catch (e) {
+                    this.libraryError(item, e.message);
+                }
+            },
+            stockPath(item, action) { return '/stock/' + encodeURIComponent(item.type) + '/' + encodeURIComponent(item.id) + (action ? '/' + action : ''); },
+
+            /* ---- stock: taking an item ---- */
+            allowanceText() {
+                const a = this.allowance;
+                if (!a) return '';
+                return M.formatCredits(a.remainingToday) + (a.dailyLimit !== null ? ' of ' + M.formatCredits(a.dailyLimit) : '') + ' team downloads left today';
+            },
+            stockLimitReached() { return !!this.allowance && this.allowance.remainingToday === 0; },
             limitReachedText() {
-                const l = this.stockLimit;
-                return "Today's stock download limit has been reached. " + (l && l.resetsAt ? 'Downloads open again on ' + M.formatDateTime(l.resetsAt) + '.' : 'Try again tomorrow.') + ' You can still search and preview.';
+                const limit = this.allowance && this.allowance.dailyLimit;
+                return 'The team has used all ' + (limit ? M.formatCredits(limit) + ' ' : '') + 'stock downloads for today. They start again at midnight, Jamaica time. You can still search and preview.';
             },
-            stockClientName() {
-                const match = this.clientOptions().find((c) => c.id === this.stockClient);
-                return match ? match.name : '';
-            },
-            logText() { return 'Every download is logged under your name' + (this.stockClientName() ? ' for ' + this.stockClientName() : '') + '.'; },
-            stockBody(item) {
-                const body = {};
-                if (item.format) body.format = item.format;
-                if (this.stockClient) body.clientId = this.stockClient;
-                return body;
+            cannotTake(item) { return !!item.busy || this.stockLimitReached() || this.accessDisabled(); },
+            /** The versions of an item someone can pick between before downloading. */
+            stockChoices(item) {
+                const o = this.stock.options;
+                const pick = (name, label, any, options) => (options.length > 1 ? [{ name, label, any, options }] : []);
+                if (item.type === 'icon') {
+                    const png = !item.choice.format || item.choice.format === 'png';
+                    return [
+                        ...pick('format', 'Format', 'PNG', (o.iconFormats || []).filter((f) => f !== 'png').map((f) => ({ value: f, label: f.toUpperCase() }))),
+                        ...(png ? pick('pngSize', 'Size', '512px', (o.pngSizes || []).filter((n) => n !== 512).map((n) => ({ value: String(n), label: n + 'px' }))) : [])
+                    ];
+                }
+                if (item.type === 'video') {
+                    return pick('optionId', 'Version', 'Best available', item.versions.map((v) => ({
+                        value: v.id, label: [v.quality || (v.height ? v.height + 'p' : ''), v.width && v.height ? v.width + ' × ' + v.height : '', (v.container || '').toUpperCase(), v.isOriginal ? 'original' : ''].filter(Boolean).join(', ') || 'Version ' + v.id
+                    })));
+                }
+                if (item.type === 'image' && item.contentType === 'photo') return pick('imageSize', 'Size', 'Largest available', optionList('imageSize', o.imageSizes || []));
+                if (item.type === 'image') return pick('format', 'Format', 'Everything available', item.formats.map((f) => ({ value: f, label: f.toUpperCase() })));
+                return [];
             },
             stockLogged(item, data) {
                 item.logged = true;
-                const limit = normaliseLimit(data);
-                if (limit) this.stockLimit = limit;
+                if (data.allowance) this.allowance = data.allowance;
             },
             downloadStock(item) {
-                if (this.stockLimitReached()) return;
+                if (this.cannotTake(item)) return;
                 return this.libraryAction(item, 'download', async () => {
-                    const data = await M.api(ROUTES.stockDownload(item), { method: 'POST', body: this.stockBody(item) });
+                    const body = {};
+                    this.stockChoices(item).forEach((c) => { if (item.choice[c.name]) body[c.name] = item.choice[c.name]; });
+                    const data = await M.api(this.stockPath(item, 'download'), { method: 'POST', body });
                     this.stockLogged(item, data);
-                    item.file = fileOf(data);
-                    openFile(item.file);
-                    this.showToast('Download logged' + (this.stockClientName() ? ' for ' + this.stockClientName() : ' under your name') + '.');
+                    item.files = filesOf(data);
+                    openFile(item.files[0]);
+                    this.showToast('Download logged under your name.');
                 });
             },
-            stockSupports(key, fallback, item) {
-                const value = this.stockConfig()[key];
-                return (Array.isArray(value) ? value : (value === true ? fallback : [])).includes(item.type);
-            },
-            canBankStock(item) { return this.stockSupports('contentBank', ['photo', 'video'], item); },
-            canReferenceStock(item) { return this.stockSupports('reference', ['photo'], item); },
-            bankClientChosen() { return !!this.stockClient && this.stockClient !== M.INTERNAL_CLIENT.id; },
+            canBankStock(item) { return !!this.stockType(item.type).canSave; },
+            canReferenceStock(item) { return this.canBankStock(item) && item.media === 'image'; },
+            stockClients() { return this.clientOptions().filter((c) => c.id !== M.INTERNAL_CLIENT.id); },
             stockToContentBank(item) {
-                if (!this.bankClientChosen() || this.stockLimitReached() || item.bankedFor === this.stockClient) return;
                 const clientId = this.stockClient;
+                if (!clientId || this.cannotTake(item) || item.bankedFor === clientId) return;
                 return this.libraryAction(item, 'bank', async () => {
-                    const data = await M.api(ROUTES.stockToContentBank(item), { method: 'POST', body: this.stockBody(item) });
+                    const body = { target: 'content_bank', clientId };
+                    if (item.choice.optionId) body.optionId = item.choice.optionId;
+                    const data = await M.api(this.stockPath(item, 'save'), { method: 'POST', body });
                     this.stockLogged(item, data);
                     item.bankedFor = clientId;
-                    item.bankedConcept = M.idOf(data.concept || (data.data && data.data.concept));
-                    this.showToast(data.message || 'Saved to the Content Bank.');
+                    item.bankedConcept = M.idOf(data.concept);
+                    this.showToast(data.message || 'Sent to the Content Bank.');
                 });
             },
+            /** The server keeps the image with the client's brand assets, which also gives Magnific a file it can read. */
             stockAsReference(item) {
-                if (this.stockLimitReached()) return;
+                const clientId = this.stockClient;
+                if (!clientId || this.cannotTake(item)) return;
                 // Checked first, so a download is not used up on an image there is no room for.
                 if (this.category !== 'image_generate') this.selectCategory('image_generate');
-                if (!this.canUseReferences()) { this.libraryError(item, 'The chosen model does not take reference images. Choose another model on the Create tab first.'); return; }
-                if (this.refs.length >= this.maxReferences()) { this.libraryError(item, 'You already have ' + this.maxReferences() + ' reference images. Remove one on the Create tab first.'); return; }
+                if (!this.canUseReferences()) return this.libraryError(item, 'The chosen model does not take reference images. Choose another model on the Create tab first.');
+                if (this.refs.length >= this.maxReferences()) return this.libraryError(item, 'You already have ' + this.maxReferences() + ' reference images. Take one off on the Create tab first.');
                 return this.libraryAction(item, 'reference', async () => {
-                    const data = await M.api(ROUTES.stockAsReference(item), { method: 'POST', body: this.stockBody(item) });
+                    const data = await M.api(this.stockPath(item, 'save'), { method: 'POST', body: { target: 'reference', clientId } });
                     this.stockLogged(item, data);
-                    const url = fileOf(data).source;
+                    if (!webUrl(data.fileUrl)) throw new Error('The image was saved, but the server did not send it back. Look in the client\'s brand assets.');
+                    this.viewerReturn = null;
                     this.closeViewer();
                     this.tab = 'create';
-                    this.useAsReference({ clientId: this.stockClient }, { url, name: item.title });
+                    this.useAsReference({ clientId }, { url: data.fileUrl, name: item.title });
                 });
             },
 
             /* ---- earlier history ---- */
-            historyKinds() { return HISTORY_KINDS; },
-            historyFiltered() { const h = this.history; return !!(h.search.trim() || h.from || h.to || h.kind || h.tool); },
+            openHistory() {
+                this.tab = 'history';
+                if (this.history.loaded || this.history.loading) return;
+                this.loadHistory();
+                this.loadHistoryFilters();
+            },
+            async loadHistoryFilters() {
+                try {
+                    const data = await M.api('/history/filters');
+                    this.history.tools = (data.tools || []).map((t) => ({ id: t.id, label: M.humanise(t.id) + ' (' + M.formatCredits(t.count) + ')' }));
+                } catch (e) { /* the list works without the tool filter, and says so itself if the server is too old */ }
+            },
+            historyTypes() { return HISTORY_TYPES; },
+            historyFiltered() { const h = this.history; return !!(h.search.trim() || h.from || h.to || h.type || h.kind || h.tool); },
             clearHistoryFilters() {
-                Object.assign(this.history, { search: '', from: '', to: '', kind: '', tool: '' });
+                Object.assign(this.history, { search: '', from: '', to: '', type: '', kind: '', tool: '' });
                 this.loadHistory();
             },
             async loadHistory(more = false) {
@@ -390,20 +354,41 @@
                     Object.assign(h, { seq: h.seq + 1, items: [], next: null, total: null, loading: false, missing: false, error: 'The From date must be on or before the To date.' });
                     return;
                 }
-                const params = { limit: HISTORY_PAGE_SIZE };
-                const values = { search: h.search.trim(), from: h.from, to: h.to, type: h.kind, tool: h.tool };
-                Object.keys(values).forEach((k) => { if (values[k]) params[k] = values[k]; });
-                const data = await this.loadPage(h, more, { path: ROUTES.history(), params }, normaliseHistoryItem);
-                if (!data) return;
-                h.loaded = true;
-                h.tools = normaliseTools(data) || h.tools;
+                if (!more) h.sent = { search: h.search.trim(), from: h.from, to: h.to, type: h.type, kind: h.kind, tool: h.tool };
+                await this.loadPage(h, more, '/history', h.sent, historyItem);
+                h.loaded = !h.missing && !h.error;
             },
             downloadHistory(item) {
+                if (!item.downloadable) return;
                 return this.libraryAction(item, 'download', async () => {
-                    item.file = fileOf(await M.api(ROUTES.historyDownload(item)));
-                    openFile(item.file);
+                    item.files = filesOf(await M.api('/history/' + encodeURIComponent(item.id) + '/download'));
+                    openFile(item.files[0]);
                     this.showToast('Your download has started.');
                 });
+            },
+
+            /* ---- stock log, on Usage & Audit ---- */
+            async loadStockLog(page = 1) {
+                const log = this.stockLog;
+                const seq = ++log.seq;
+                Object.assign(log, { loading: true, error: '', missing: false });
+                const q = new URLSearchParams({ month: this.month, page, limit: LOG_PAGE_SIZE });
+                ['search', 'action'].forEach((k) => { if (log[k]) q.set(k, log[k]); });
+                try {
+                    const data = await M.api('/admin/stock-log?' + q.toString());
+                    if (seq !== log.seq) return;
+                    const items = (data.entries || []).map((r) => ({
+                        id: String(r._id), when: r.createdAt, who: r.userName || 'Former user', title: r.title || 'Untitled', page: webUrl(r.pageUrl), type: this.stockTypeLabel(r.stockType, r.contentType),
+                        action: r.action === 'save' ? (r.target === 'reference' ? 'Saved as a reference' : 'Saved to Content Bank') : 'Downloaded',
+                        client: r.clientName || '', concept: M.idOf(r.conceptId), conceptTitle: (r.conceptId && r.conceptId.title) || 'Open Concept'
+                    }));
+                    Object.assign(log, { items, page, pages: data.pages || 1, total: M.num(data.total) });
+                } catch (e) {
+                    if (seq !== log.seq) return;
+                    Object.assign(log, { items: [], pages: 1, total: null, missing: e.status === 404, error: e.status === 404 ? '' : e.message });
+                } finally {
+                    if (seq === log.seq) log.loading = false;
+                }
             }
         };
     }

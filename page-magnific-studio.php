@@ -287,7 +287,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                     <div class="flex items-end gap-3 flex-wrap">
                         <label class="block">
                             <span class="hub-label">Month</span>
-                            <input type="month" class="hub-input dark:[color-scheme:dark]" x-model="month" @change="loadUsage(); loadAudit(1)">
+                            <input type="month" class="hub-input dark:[color-scheme:dark]" x-model="month" @change="loadUsage(); loadStockLog(1); loadAudit(1)">
                         </label>
                         <span x-show="usageLoading" class="hub-spinner hub-spinner--sm mb-3"></span>
                     </div>
@@ -368,6 +368,8 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                             </div>
                         </section>
                     </div>
+
+                    <?php include get_template_directory() . '/inc/magnific-stock-log.php'; ?>
 
                     <section class="hub-card p-4 space-y-3 min-w-0" data-testid="mg-audit">
                         <div class="flex items-baseline justify-between gap-2 flex-wrap">
@@ -864,6 +866,7 @@ function magnificStudio() {
         openUsage() {
             this.tab = 'usage';
             this.loadUsage();
+            this.loadStockLog(1);
             this.loadAudit(1);
         },
         normaliseUsage(data) {

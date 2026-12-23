@@ -336,7 +336,6 @@
             featured: pick(root, ['featuredModels', 'featured']) || [],
             sizes: normaliseSizes(pick(root, ['sizePresets', 'sizes', 'aspectPresets', 'presets'])),
             clients: normaliseClients(root.clients),
-            stock: root.stock || null,
             accountRemaining: remaining,
             userUsed: used,
             userCap: cap,

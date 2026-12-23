@@ -13,11 +13,11 @@ if (!defined('ABSPATH')) {
             <h2 class="hub-section-title">Earlier Magnific history</h2>
             <span x-show="history.total !== null" class="text-xs text-gray-500 dark:text-gray-400" x-text="formatCredits(history.total) + (history.total === 1 ? ' item' : ' items')" data-testid="mg-history-total"></span>
         </div>
-        <p class="text-sm text-gray-600 dark:text-gray-400">Everything here was made on magnific.com under the shared Esirom account, so it is not assigned to a staff member or counted in Usage &amp; Audit.</p>
-        <div class="grid grid-cols-2 lg:grid-cols-6 gap-2">
+        <p class="text-sm text-gray-600 dark:text-gray-400">Everything here is from magnific.com, under the shared Esirom account, so it is not assigned to a staff member or counted in Usage &amp; Audit.</p>
+        <div class="grid grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7 gap-2">
             <label class="block col-span-2 min-w-0">
-                <span class="hub-label">Prompt</span>
-                <input type="search" class="hub-input w-full" placeholder="Search prompts…" x-model="history.search" @input.debounce.400ms="loadHistory()" data-testid="mg-history-search">
+                <span class="hub-label">Prompt or title</span>
+                <input type="search" class="hub-input w-full" placeholder="Search…" x-model="history.search" @input.debounce.400ms="loadHistory()" data-testid="mg-history-search">
             </label>
             <label class="block min-w-0">
                 <span class="hub-label">From</span>
@@ -27,11 +27,19 @@ if (!defined('ABSPATH')) {
                 <span class="hub-label">To</span>
                 <input type="date" class="hub-input w-full dark:[color-scheme:dark]" x-model="history.to" @change.debounce.400ms="loadHistory()" data-testid="mg-history-to">
             </label>
-            <label class="block min-w-0" :class="history.tools.length ? '' : 'col-span-2'">
+            <label class="block min-w-0" >
                 <span class="hub-label">Type</span>
-                <select class="hub-select w-full" @change="history.kind = $event.target.value; loadHistory()" data-testid="mg-history-type">
-                    <option value="" :selected="!history.kind">All types</option>
-                    <template x-for="k in historyKinds()" :key="k.id"><option :value="k.id" :selected="k.id === history.kind" x-text="k.label"></option></template>
+                <select class="hub-select w-full" @change="history.type = $event.target.value; loadHistory()" data-testid="mg-history-type">
+                    <option value="" :selected="!history.type">All types</option>
+                    <template x-for="k in historyTypes()" :key="k.id"><option :value="k.id" :selected="k.id === history.type" x-text="k.label"></option></template>
+                </select>
+            </label>
+            <label class="block min-w-0">
+                <span class="hub-label">Source</span>
+                <select class="hub-select w-full" @change="history.kind = $event.target.value; loadHistory()" data-testid="mg-history-kind">
+                    <option value="" :selected="!history.kind">All sources</option>
+                    <option value="creation" :selected="history.kind === 'creation'">Made there</option>
+                    <option value="upload" :selected="history.kind === 'upload'">Uploaded there</option>
                 </select>
             </label>
             <label x-show="history.tools.length" class="block min-w-0">
