@@ -19,6 +19,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
     <title>Magnific Studio — Agency Hub</title>
     <?php esirom_hub_head_assets(array('pwa' => true)); ?>
     <script src="<?php echo esc_url(get_template_directory_uri() . '/js/magnific.js?ver=' . rawurlencode(wp_get_theme()->get('Version'))); ?>"></script>
+    <script src="<?php echo esc_url(get_template_directory_uri() . '/js/magnific-library.js?ver=' . rawurlencode(wp_get_theme()->get('Version'))); ?>"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script>
         const API_URL = '<?php echo esc_js($api_url); ?>';
@@ -82,9 +83,11 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                     <?php esirom_hub_account_menu(true); ?>
                 </div>
             </div>
-            <div class="hub-segmented mt-3" role="tablist" x-show="isStaff()">
-                <button type="button" role="tab" class="hub-segmented__item" :class="tab === 'create' ? 'is-active' : ''" :aria-selected="tab === 'create'" @click="tab = 'create'">Create</button>
-                <button type="button" role="tab" class="hub-segmented__item" :class="tab === 'usage' ? 'is-active' : ''" :aria-selected="tab === 'usage'" @click="openUsage()">Usage &amp; Audit</button>
+            <div class="hub-segmented mt-3 max-w-full overflow-x-auto" role="tablist" x-show="isStaff()">
+                <button type="button" role="tab" class="hub-segmented__item !px-2 sm:!px-3" :class="tab === 'create' ? 'is-active' : ''" :aria-selected="tab === 'create'" @click="tab = 'create'">Create</button>
+                <button type="button" role="tab" class="hub-segmented__item !px-2 sm:!px-3" :class="tab === 'stock' ? 'is-active' : ''" :aria-selected="tab === 'stock'" @click="openStock()" data-testid="mg-tab-stock">Stock</button>
+                <button type="button" role="tab" class="hub-segmented__item !px-2 sm:!px-3" :class="tab === 'history' ? 'is-active' : ''" :aria-selected="tab === 'history'" @click="openHistory()" data-testid="mg-tab-history">Earlier <span class="hidden sm:inline">Magnific </span>history</button>
+                <button type="button" role="tab" class="hub-segmented__item !px-2 sm:!px-3" :class="tab === 'usage' ? 'is-active' : ''" :aria-selected="tab === 'usage'" @click="openUsage()">Usage &amp; Audit</button>
             </div>
         </header>
 
@@ -270,13 +273,21 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                 </div>
             </div>
 
+            <!-- ============ STOCK AND EARLIER HISTORY (staff only) ============ -->
+            <template x-if="isStaff()">
+                <div>
+                    <?php include get_template_directory() . '/inc/magnific-stock.php'; ?>
+                    <?php include get_template_directory() . '/inc/magnific-history.php'; ?>
+                </div>
+            </template>
+
             <!-- ============ USAGE & AUDIT (all staff; limits editable by admins) ============ -->
             <template x-if="isStaff()">
                 <div x-show="tab === 'usage'" class="space-y-4" data-testid="mg-usage">
                     <div class="flex items-end gap-3 flex-wrap">
                         <label class="block">
                             <span class="hub-label">Month</span>
-                            <input type="month" class="hub-input dark:[color-scheme:dark]" x-model="month" @change="loadUsage(); loadAudit(1)">
+                            <input type="month" class="hub-input dark:[color-scheme:dark]" x-model="month" @change="loadUsage(); loadStockLog(1); loadAudit(1)">
                         </label>
                         <span x-show="usageLoading" class="hub-spinner hub-spinner--sm mb-3"></span>
                     </div>
@@ -357,6 +368,8 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                             </div>
                         </section>
                     </div>
+
+                    <?php include get_template_directory() . '/inc/magnific-stock-log.php'; ?>
 
                     <section class="hub-card p-4 space-y-3 min-w-0" data-testid="mg-audit">
                         <div class="flex items-baseline justify-between gap-2 flex-wrap">
@@ -445,6 +458,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
 </div>
 
 <?php include get_template_directory() . '/inc/magnific-pickers.php'; ?>
+<?php include get_template_directory() . '/inc/magnific-library-viewer.php'; ?>
 
 <!-- Image lightbox -->
 <div x-show="lightbox" x-cloak class="fixed inset-0 z-[110] bg-black/90 flex items-center justify-center p-4" @click="lightbox = ''" @keydown.escape.window="lightbox = ''" role="dialog" aria-modal="true" aria-label="Full size image">
@@ -463,7 +477,7 @@ function magnificStudio() {
     const AUDIT_PAGE_SIZE = 25;
     const emptySource = () => ({ url: '', name: '', kind: '', uploading: false, error: '', dragging: false });
 
-    return Object.assign(M.composer(), {
+    return Object.assign(M.composer(), M.library(), {
         authChecked: false, loadError: '', user: null, viewMode: 'admin', isSidebarOpen: true,
         theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
         showPwModal: false, pwCurrent: '', pwNew: '', pwConfirm: '', pwLoading: false, pwError: '', pwSuccess: '',
@@ -815,7 +829,7 @@ function magnificStudio() {
         useAsReference(g, output) {
             if (this.category !== 'image_generate') this.selectCategory('image_generate');
             if (!this.canUseReferences()) { this.showToast('This model does not take reference images. Choose another model first.', 'error'); return; }
-            if (!this.addReference(output.url, 'Generated image')) { this.showToast(this.refsError, 'error'); return; }
+            if (!this.addReference(output.url, output.name || 'Generated image')) { this.showToast(this.refsError, 'error'); return; }
             if (g.clientId && !this.clientId) this.clientId = g.clientId;
             this.showToast('Added to your reference images.');
             this.scrollToComposer();
@@ -852,6 +866,7 @@ function magnificStudio() {
         openUsage() {
             this.tab = 'usage';
             this.loadUsage();
+            this.loadStockLog(1);
             this.loadAudit(1);
         },
         normaliseUsage(data) {

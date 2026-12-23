@@ -5,6 +5,15 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.0] - 2026-12-23
+
+Needs backend 1.18.0. On an older backend the new tabs say the feature is not on the server yet, and the rest of the page works as before. After the backend is deployed, an admin has to run the history import once (`POST /api/magnific/history/import` or `npm run import-magnific-history`). Until then the history tab is empty.
+
+- **Magnific Studio, Stock**: search Magnific's stock photos, vectors, PSDs, templates, icons, videos, music and sound effects, with filters for orientation, AI-generated only or excluded, licence, people, colour and more, depending on the type. Preview, choose a size, format or version, then download. The team shares a daily limit (100 by default), and the downloads left today are always shown.
+- **Stock on client work**: save an image, icon or video to a client's Content Bank, or use an image or icon as a reference, which also keeps it in the client's brand assets. Both count towards the daily limit.
+- **Usage & Audit**: Stock Downloads and Saves lists who took what, when and for which client.
+- **Magnific Studio, Earlier Magnific history**: browse, filter, search and download what was made on magnific.com under the shared Esirom account. Each item is labelled as made on or uploaded to magnific.com and not assigned to a staff member. It is read-only.
+
 ## [2.8.1] - 2026-12-23
 
 With backend 1.16.0, Save to Concept, Save to Content Bank and sending to the designer or client work on every image of a set. On 1.15.0 they stay limited to the first image.
