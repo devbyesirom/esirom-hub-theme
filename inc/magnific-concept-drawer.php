@@ -58,7 +58,7 @@ $hub_magnific_url = esc_url(esirom_hub_page_url('magnific-studio'));
                                     <div class="min-w-0 rounded-lg" :class="current.outputs.length > 1 && outputIndex === i ? 'ring-2 ring-indigo-600' : ''">
                                         <?php include get_template_directory() . '/inc/magnific-output.php'; ?>
                                         <div x-show="current.outputs.length > 1" class="flex items-center justify-between gap-2 px-2 py-1.5">
-                                            <label class="flex items-center gap-2 text-sm"><input type="radio" name="mg-drawer-output" class="accent-indigo-600" data-testid="mg-pick-output" :checked="outputIndex === i" :aria-label="'Use draft image ' + (i + 1)" @change="chooseOutput(i)"> <span x-text="outputIndex === i ? 'Chosen' : 'Choose'"></span></label>
+                                            <label class="flex items-center gap-2 text-sm"><input type="radio" name="mg-drawer-output" class="accent-indigo-600" data-testid="mg-pick-output" :checked="outputIndex === i" :disabled="!canSaveOutput(i)" :aria-label="'Use draft image ' + (i + 1)" @change="chooseOutput(i)"> <span x-text="outputIndex === i ? 'Chosen' : (canSaveOutput(i) ? 'Choose' : 'Download only')"></span></label>
                                             <a :href="downloadUrl(o.url)" download target="_blank" rel="noopener" class="text-xs text-indigo-700 dark:text-indigo-300 underline" :aria-label="'Download image ' + (i + 1)">Download</a>
                                         </div>
                                     </div>
@@ -68,6 +68,7 @@ $hub_magnific_url = esc_url(esirom_hub_page_url('magnific-studio'));
                             <div x-show="current && current.state === 'done'" class="space-y-3 rounded-xl border border-gray-200 dark:border-gray-700 p-3">
                                 <p class="text-sm text-gray-600 dark:text-gray-300">Check the logo, spelling and brand colours before it goes to the client.</p>
                                 <p x-show="current && current.outputs.length > 1" class="text-sm font-medium" x-text="current ? 'Image ' + (outputIndex + 1) + ' of ' + current.outputs.length + ' will be sent.' : ''"></p>
+                                <p x-show="current && current.outputs.length > 1 && !canSaveOutput(1)" x-cloak class="text-sm text-gray-600 dark:text-gray-300" x-text="firstOnlyText()"></p>
                                 <p x-show="applied" x-cloak class="hub-alert hub-alert--success" data-testid="mg-applied" x-text="applied"></p>
                                 <div x-show="!applied" class="space-y-3">
                                     <label class="block">
@@ -136,7 +137,7 @@ $hub_magnific_url = esc_url(esirom_hub_page_url('magnific-studio'));
                                         <input type="file" class="sr-only" :accept="inputSpec().accept" :multiple="category === 'image_generate'" data-testid="mg-drawer-upload" @change="uploadReferences($event.target.files); $event.target.value = ''">
                                     </label>
                                 </div>
-                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400" x-text="'The highlighted image is the main reference.' + (category === 'image_generate' ? ' Images you upload here are used as well.' : '')"></p>
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400" x-text="'The highlighted image is the main reference.' + (category === 'image_generate' ? ' The other images here are used as well.' : '')"></p>
                                 <button type="button" x-show="selectedUpload()" x-cloak class="mt-1 text-xs underline" @click="removeUpload()">Remove highlighted upload</button>
                             </div>
                             <div x-show="endFrameField()"><?php $mg_section = 'frame'; include get_template_directory() . '/inc/magnific-fields.php'; ?></div>
@@ -247,14 +248,16 @@ function magnificConceptDrawer(studioUrl) {
             if (field && field.options.some((o) => o.value === aspect && !o.disabled)) this.setParam('aspectRatio', aspect);
         },
 
-        async loadHistory(seq, id) {
+        async loadHistory(seq, id, showNew) {
             try {
                 const list = M.normaliseList(await M.api('/generations?' + new URLSearchParams({ conceptId: id, limit: 8 })), 8);
                 if (seq !== this.openSeq) return;
+                const added = showNew && list.items.find((n) => n.state === 'failed' && !this.history.some((g) => g.id === n.id));
                 const known = this.history.filter((g) => !list.items.some((n) => n.id === g.id));
                 this.history = [...known, ...list.items];
                 const selected = this.current && this.history.find((g) => g.id === this.current.id);
-                if (selected) this.current = selected;
+                if (added) this.showDraft(added);
+                else if (selected) this.current = selected;
                 else if (this.history.length) this.showDraft(this.history[0]);
                 this.history.filter((g) => g.state === 'pending').forEach((g) => this.poller.watch(g.id));
             } catch (e) { /* earlier drafts are a convenience; generating still works without them */ }
@@ -286,9 +289,14 @@ function magnificConceptDrawer(studioUrl) {
             this.references = this.references.filter((r) => !(r.uploaded && r.url === this.referenceUrl));
             this.referenceUrl = this.references.length ? this.references[0].url : '';
         },
-        /** Every reference image for a new picture, main one first. */
+        /**
+         * Reference images for a new picture, main one first, then uploads, then the Concept's own.
+         * Null when nothing was uploaded: the server then gathers the Concept's references itself.
+         */
         referenceUrls() {
-            const urls = [this.referenceUrl].concat(this.uploads().filter((r) => r.kind === 'image').map((r) => r.url));
+            const images = (list) => list.filter((r) => r.kind === 'image').map((r) => r.url);
+            if (!images(this.uploads()).length) return null;
+            const urls = [this.referenceUrl].concat(images(this.uploads()), images(this.references.filter((r) => !r.uploaded)).slice(0, 5));
             return urls.filter((u, i) => u && urls.indexOf(u) === i).slice(0, this.maxReferences());
         },
         async uploadReferences(fileList) {
@@ -322,7 +330,7 @@ function magnificConceptDrawer(studioUrl) {
             const spec = this.inputSpec();
             if (spec.required && !this.referenceFits()) return 'Choose or upload a ' + spec.label.toLowerCase() + ' to continue.';
             if (this.settingsProblem()) return this.settingsProblem();
-            if (this.maskRequired() && !this.hasMask()) return 'Paint the area to ' + (this.erasing() ? 'erase' : 'change') + ' to continue.';
+            if (this.usesMask() && !this.hasMask()) return 'Paint the area to ' + (this.erasing() ? 'erase' : 'change') + ' to continue.';
             if (this.promptRequired() && !this.prompt.trim()) return 'Add a prompt to continue.';
             if (this.wouldExceedCap()) return 'Over your monthly cap.';
             return '';
@@ -337,7 +345,8 @@ function magnificConceptDrawer(studioUrl) {
                 request = Object.assign({ prompt: this.prompt.trim() }, await this.finalRequestBody());
                 if (this.referenceFits()) {
                     request.referenceUrl = this.referenceUrl;
-                    if (this.category === 'image_generate') request.referenceUrls = this.referenceUrls();
+                    const all = this.category === 'image_generate' && this.referenceUrls();
+                    if (all) request.referenceUrls = all;
                 }
                 const created = M.normaliseCreated(await M.api('/from-concept/' + encodeURIComponent(conceptId), { method: 'POST', body: request }));
                 if (!created.length) throw new Error('The server did not return a generation to follow.');
@@ -347,7 +356,7 @@ function magnificConceptDrawer(studioUrl) {
                 // A refused attempt is still logged, so show it with its prompt rather than losing it.
                 const logged = M.normaliseCreated(e.data);
                 if (logged.length) this.showCreated(logged, request, conceptId);
-                else if (e.status && conceptId === this.conceptId) this.loadHistory(this.openSeq, conceptId);
+                else if (e.status && conceptId === this.conceptId) this.loadHistory(this.openSeq, conceptId, true);
             } finally {
                 this.generating = false;
             }
@@ -410,7 +419,7 @@ function magnificConceptDrawer(studioUrl) {
         },
 
         async apply(nextAction) {
-            if (this.applying || !this.current) return;
+            if (this.applying || !this.current || !this.canSaveOutput(this.outputIndex)) return;
             this.applying = nextAction;
             this.generateError = '';
             const draft = this.current;

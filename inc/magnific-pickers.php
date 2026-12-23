@@ -37,7 +37,7 @@ $mg_off = 'border-gray-200 dark:border-gray-700 hover:border-indigo-400';
                                             :class="isSelected(e) ? '<?php echo esc_attr($mg_on); ?>' : '<?php echo esc_attr($mg_off); ?>'" @click="chooseEntry(e)">
                                         <span class="min-w-0 flex-1">
                                             <span class="block text-sm font-medium text-gray-900 dark:text-white" x-text="e.label"></span>
-                                            <span x-show="e.description" class="block text-xs text-gray-500 dark:text-gray-400 line-clamp-2" x-text="e.description"></span>
+                                            <span x-show="e.credits === null && e.creditsHint" class="block text-xs text-gray-500 dark:text-gray-400" x-text="e.creditsHint"></span>
                                         </span>
                                         <span x-show="e.credits !== null" class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400" x-text="formatCredits(e.credits) + ' cr'"></span>
                                     </button>
@@ -89,7 +89,7 @@ $mg_off = 'border-gray-200 dark:border-gray-700 hover:border-indigo-400';
                     <label class="block"><span class="hub-label">Width (px)</span><input type="number" min="50" max="8192" class="hub-input w-28" data-testid="mg-custom-w" x-model="customW" @keydown.enter.prevent="applyCustomSize()"></label>
                     <label class="block"><span class="hub-label">Height (px)</span><input type="number" min="50" max="8192" class="hub-input w-28" data-testid="mg-custom-h" x-model="customH" @keydown.enter.prevent="applyCustomSize()"></label>
                     <button type="button" class="hub-btn hub-btn--primary" data-testid="mg-custom-apply" @click="applyCustomSize()">Use custom size</button>
-                    <p class="w-full text-xs" :class="sizeError ? 'text-red-700 dark:text-red-300' : 'text-gray-500 dark:text-gray-400'" x-text="sizeError || (takesPixels() ? 'From 50 to 8192 pixels each way.' : 'This choice of model does not take exact pixels, so the closest ratio is used.')"></p>
+                    <p class="w-full text-xs" :class="sizeError ? 'text-red-700 dark:text-red-300' : 'text-gray-500 dark:text-gray-400'" x-text="sizeError || (takesPixels() ? 'From 50 to 8192 pixels each way.' : (selectedEntries().length > 1 ? 'Models that do not take exact pixels use the closest ratio.' : 'This model does not take exact pixels, so the closest ratio is used.'))"></p>
                 </div>
             </div>
         </div>
@@ -102,21 +102,21 @@ $mg_off = 'border-gray-200 dark:border-gray-700 hover:border-indigo-400';
             <div class="hub-modal__panel hub-modal__panel--lg">
                 <div class="hub-modal__header"><h2 class="hub-modal__title">Choose a style</h2><?php echo $mg_close; ?></div>
                 <div class="px-6 pb-3 flex gap-2">
-                    <input type="search" class="hub-input w-full" placeholder="Search styles…" aria-label="Search styles" x-model="styleSearch">
+                    <input type="search" class="hub-input w-full" placeholder="Search styles…" aria-label="Search styles" x-model="styleSearch" @input.debounce.350ms="loadStyles()">
                     <button type="button" class="hub-btn hub-btn--secondary shrink-0" data-testid="mg-style-clear" :disabled="!style" @click="chooseStyle(null)">Clear style</button>
                 </div>
                 <div class="hub-modal__body">
                     <div x-show="stylesLoading" class="flex justify-center py-8"><span class="hub-spinner"></span></div>
                     <div x-show="stylesError" class="hub-alert hub-alert--error flex items-center justify-between gap-2"><span x-text="stylesError"></span><button type="button" class="underline text-sm" @click="loadStyles()">Try again</button></div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        <template x-for="s in styleOptions()" :key="s.id">
+                        <template x-for="s in styles" :key="s.id">
                             <button type="button" class="min-w-0 overflow-hidden rounded-xl border-2 text-left" data-testid="mg-style-option" :aria-pressed="!!style && style.id === s.id" :class="style && style.id === s.id ? 'border-indigo-600' : 'border-gray-200 dark:border-gray-700 hover:border-indigo-400'" @click="chooseStyle(s)">
                                 <span class="block aspect-[4/3] bg-gray-100 dark:bg-gray-900"><template x-if="s.thumbnail"><img :src="s.thumbnail" alt="" loading="lazy" class="h-full w-full object-cover"></template></span>
                                 <span class="block truncate px-2 py-1.5 text-sm font-medium text-gray-900 dark:text-white" x-text="s.name"></span>
                             </button>
                         </template>
                     </div>
-                    <p x-show="styles && !styleOptions().length" class="py-6 text-center text-sm text-gray-500 dark:text-gray-400" x-text="styles && styles.length ? 'No styles match that search.' : 'No styles are available.'"></p>
+                    <p x-show="!styles.length && !stylesLoading && !stylesError" class="py-6 text-center text-sm text-gray-500 dark:text-gray-400" x-text="styleSearch ? 'No styles match that search.' : 'No styles are available.'"></p>
                 </div>
             </div>
         </div>

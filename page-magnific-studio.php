@@ -224,10 +224,10 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                     <div x-show="g.state === 'pending' && !g.stalled" class="rounded-lg bg-gray-100 dark:bg-gray-900 px-4 py-6 space-y-3">
                                         <div class="flex items-center gap-3">
                                             <span class="hub-spinner"></span>
-                                            <span class="text-sm text-gray-700 dark:text-gray-300" x-text="g.count > 1 ? 'Generating ' + g.count + ' results… this updates on its own.' : 'Generating… this updates on its own.'"></span>
+                                            <span class="text-sm text-gray-700 dark:text-gray-300" x-text="g.count > 1 && g.outputs.length ? g.outputs.length + ' of ' + g.count + ' ready… this updates on its own.' : g.count > 1 ? 'Generating ' + g.count + ' results… this updates on its own.' : 'Generating… this updates on its own.'"></span>
                                         </div>
-                                        <div x-show="g.count > 1 && g.category !== 'audio'" class="grid gap-2" :class="gridColumns(g)" aria-hidden="true">
-                                            <template x-for="n in g.count" :key="n"><span class="aspect-square rounded-lg bg-gray-200 dark:bg-gray-800 animate-pulse"></span></template>
+                                        <div x-show="g.count > 1 && g.count > g.outputs.length && g.category !== 'audio'" class="grid gap-2" :class="gridColumns(g)" aria-hidden="true">
+                                            <template x-for="n in Math.max(0, g.count - g.outputs.length)" :key="n"><span class="aspect-square rounded-lg bg-gray-200 dark:bg-gray-800 animate-pulse"></span></template>
                                         </div>
                                     </div>
                                     <div x-show="g.stalled" x-cloak class="hub-alert hub-alert--warning flex items-center justify-between gap-2 flex-wrap">
@@ -238,6 +238,8 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                         <p><strong x-text="g.blocked ? 'Blocked, no credits used. ' : 'Failed. '"></strong><span x-text="g.error || (g.blocked ? 'This would have gone over the monthly cap.' : 'This generation did not finish.')"></span></p>
                                     </div>
 
+                                    <p x-show="g.state === 'done' && g.error" x-cloak class="hub-alert hub-alert--warning" x-text="g.error"></p>
+                                    <p x-show="g.state === 'done' && g.outputs.length > 1 && canSave(g, g.outputs[0]) && !canSaveOutput(1)" x-cloak class="text-xs text-gray-600 dark:text-gray-400" x-text="firstOnlyText()"></p>
                                     <div x-show="g.outputs.length" class="grid gap-3 items-start" :class="gridColumns(g)" data-testid="mg-outputs">
                                         <template x-for="(o, i) in g.outputs" :key="o.url">
                                             <div class="min-w-0">
@@ -369,7 +371,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                             </select>
                             <select class="hub-select" aria-label="Filter by client" @change="audit.clientId = $event.target.value; loadAudit(1)">
                                 <option value="">All clients</option>
-                                <template x-for="c in clientOptions()" :key="c.id"><option :value="c.id" :selected="c.id === audit.clientId" x-text="c.name"></option></template>
+                                <template x-for="c in auditClients()" :key="c.id"><option :value="c.id" :selected="c.id === audit.clientId" x-text="c.name"></option></template>
                             </select>
                             <select class="hub-select" aria-label="Filter by category" @change="audit.category = $event.target.value; audit.tool = ''; loadAudit(1)">
                                 <option value="">All categories</option>
@@ -384,8 +386,7 @@ $workflow_url = esc_url(esirom_hub_page_url('workflow'));
                                 <option value="queued">Queued</option>
                                 <option value="processing">Processing</option>
                                 <option value="completed">Completed</option>
-                                <option value="failed">Failed</option>
-                                <option value="blocked">Blocked</option>
+                                <option value="failed">Failed or blocked</option>
                             </select>
                         </div>
                         <p x-show="audit.error" x-cloak class="hub-alert hub-alert--error" x-text="audit.error"></p>
@@ -664,7 +665,7 @@ function magnificStudio() {
                 if (this.canUseReferences() && this.refs.length > this.maxReferences()) return 'This choice of model takes up to ' + this.maxReferences() + ' reference images.';
             } else if (spec.required && !this.sourceUsable()) return 'Upload a ' + spec.label.toLowerCase() + ' to continue.';
             if (this.settingsProblem()) return this.settingsProblem();
-            if (this.maskRequired() && !this.hasMask()) return 'Paint the area to ' + (this.erasing() ? 'erase' : 'change') + ' to continue.';
+            if (this.usesMask() && !this.hasMask()) return 'Paint the area to ' + (this.erasing() ? 'erase' : 'change') + ' to continue.';
             if (this.promptRequired() && !this.prompt.trim()) return 'Add a prompt to continue.';
             if (this.wouldExceedCap()) return 'Over your monthly cap.';
             return '';
@@ -775,10 +776,12 @@ function magnificStudio() {
             return n === 2 ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-4';
         },
         isLongPrompt(prompt) { return String(prompt || '').length > 140 || String(prompt || '').split('\n').length > 3; },
+        /** Audio cannot go on a Concept, and Internal / Esirom work has no client to show it to. */
+        canSave(g, output) { return g.state === 'done' && output.kind !== 'audio' && g.clientId !== M.INTERNAL_CLIENT.id; },
         outputSuffix(g, i) { return g.outputs.length > 1 ? ', result ' + (i + 1) : ''; },
         conceptAction(g) { return g.conceptId ? 'Save to Concept' : 'Save as Concept'; },
         async generationAction(g, index, path, flag, message) {
-            if (this.busy[g.id]) return;
+            if (this.busy[g.id] || !this.canSaveOutput(index)) return;
             this.busy = Object.assign({}, this.busy, { [g.id]: true });
             const output = g.outputs[index];
             try {
@@ -954,6 +957,12 @@ function magnificStudio() {
             row.capDraft = draft;
             return done;
         },
+        /** Everyone sees the whole log, so this includes clients outside a person's own brands. */
+        auditClients() {
+            const own = this.clientOptions();
+            const others = this.usage.clients.filter((r) => !own.some((c) => c.id === r.key)).map((r) => ({ id: r.key, name: r.name }));
+            return [...own, ...others].sort((a, b) => a.name.localeCompare(b.name));
+        },
         auditTools() {
             const categories = this.audit.category ? [this.audit.category] : M.CATEGORIES.map((c) => c.id);
             const seen = {};
@@ -969,7 +978,7 @@ function magnificStudio() {
             const seq = ++this.audit.seq;
             this.audit.loading = true;
             this.audit.error = '';
-            const q = new URLSearchParams({ month: this.month, page, limit: AUDIT_PAGE_SIZE });
+            const q = new URLSearchParams({ month: this.month, page, limit: AUDIT_PAGE_SIZE, scope: 'team' });
             ['search', 'userId', 'clientId', 'category', 'tool', 'status'].forEach((k) => { if (this.audit[k]) q.set(k, this.audit[k]); });
             try {
                 const list = M.normaliseList(await M.api('/generations?' + q.toString()), AUDIT_PAGE_SIZE);

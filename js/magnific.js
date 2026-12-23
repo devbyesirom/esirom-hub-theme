@@ -38,8 +38,8 @@
     var MAX_PX = 8192;
     var PROVIDERS = ['Magnific', 'Google', 'GPT', 'Seedream', 'Qwen', 'Flux', 'Mystic', 'Ideogram', 'Recraft', 'Other'];
 
-    // Used only when /config does not flag its own featured models. Anything the server does not offer is skipped.
-    var FEATURED_FALLBACK = ['auto', 'cinematic', 'magnific one', 'nano banana 3', 'gpt 2', 'gpt 2.5', 'seedream 5.5', 'qwen image 3.0 pro'];
+    // The agreed picks, by name. Anything the server does not offer is skipped.
+    var FEATURED_NAMES = ['auto', 'cinematic', 'magnific one', 'nano banana 3', 'gpt 2', 'gpt 2.5', 'seedream 5.5', 'qwen image 3.0 pro'];
 
     var SIZE_TABS = [
         { id: 'all', label: 'All' },
@@ -191,6 +191,7 @@
                     id: m.id,
                     label: m.label,
                     credits: m.credits,
+                    creditsHint: String(m.raw.creditsHint || ''),
                     featured: m.featured,
                     provider: category === 'image_generate' ? imageProvider(tool, m) : String(pick(m.raw, ['provider', 'vendor']) || tool.label),
                     description: String(m.raw.description || ''),
@@ -202,18 +203,17 @@
         return entries;
     }
 
-    /** Featured models in display order: the server's list or flags first, then the usual picks it offers. */
+    /** Featured models in display order: the server's own list, or the agreed picks plus any others it flags. */
     function featuredEntries(entries, declared) {
         var ids = (Array.isArray(declared) ? declared : []).map(function (d) { return String(typeof d === 'object' && d ? pick(d, ['id', 'model', 'slug']) : d); });
         if (ids.length) {
             var listed = ids.map(function (id) { return entries.find(function (e) { return e.id === id; }); }).filter(Boolean);
             if (listed.length) return listed;
         }
-        var flagged = entries.filter(function (e) { return e.featured; });
-        if (flagged.length) return flagged;
-        return FEATURED_FALLBACK.map(function (name) {
+        var picks = FEATURED_NAMES.map(function (name) {
             return entries.find(function (e) { return e.label.toLowerCase().replace(/^google\s+/, '') === name; });
         }).filter(Boolean);
+        return picks.concat(entries.filter(function (e) { return e.featured && picks.indexOf(e) === -1; }));
     }
 
     function ratioNumber(ratio) {
@@ -254,6 +254,10 @@
                 if (tab.id === 'ratios' && label.indexOf(ratio) === 0) label = label.slice(ratio.length).trim() || (known ? known.label : ratio);
                 return { id: ratio === 'auto' ? 'auto' : tab.id + '-' + i + '-' + label, group: tab.id, label: label, ratio: ratio, width: width, height: height };
             }).filter(Boolean);
+            if (tab.id === 'social') {
+                // The agreed social sizes always come first; the server can only add to them.
+                sizes = DEFAULT_SIZES.social.concat(sizes.filter(function (a) { return !DEFAULT_SIZES.social.some(function (b) { return a.width === b.width && a.height === b.height; }); }));
+            }
             out[tab.id] = sizes.length ? sizes : DEFAULT_SIZES[tab.id];
         });
         if (!out.ratios.some(function (r) { return r.ratio === 'auto'; })) out.ratios = [AUTO_SIZE].concat(out.ratios);
@@ -328,6 +332,7 @@
         return {
             tools: tools,
             entries: { image_generate: modelEntries('image_generate', tools.image_generate), video: modelEntries('video', tools.video) },
+            savesAnyOutput: root.supportsOutputIndex === true,
             featured: pick(root, ['featuredModels', 'featured']) || [],
             sizes: normaliseSizes(pick(root, ['sizePresets', 'sizes', 'aspectPresets', 'presets'])),
             clients: normaliseClients(root.clients),
@@ -391,7 +396,7 @@
             id: idOf(g) || String(g.generationId || ''),
             status: String(g.status || ''),
             state: state,
-            blocked: state === 'failed' && (BLOCKED_STATUSES.indexOf(String(g.status || '').toLowerCase()) !== -1 || g.blocked === true || g.capRejected === true || /monthly (magnific )?cap/i.test(String(error || ''))),
+            blocked: state === 'failed' && (BLOCKED_STATUSES.indexOf(String(g.status || '').toLowerCase()) !== -1 || g.blocked === true || g.capRejected === true || /monthly (\w+ )*cap/i.test(String(error || ''))),
             category: g.category || '',
             tool: g.tool || '',
             model: g.model || '',
@@ -400,7 +405,6 @@
             count: num(pick(g, ['count', 'requestedCount'])) || num(params.count) || outputs.length || 1,
             size: { width: num(pick(g, ['width'])) || num(params.width), height: num(pick(g, ['height'])) || num(params.height), ratio: String(pick(g, ['aspectRatio', 'aspect_ratio']) || pick(params, ['aspectRatio', 'aspect_ratio']) || '') },
             styleId: String(pick(g, ['styleId']) || params.styleId || ''),
-            styleName: String(pick(g, ['styleName']) || params.styleName || ''),
             referenceUrls: Array.isArray(g.referenceUrls) ? g.referenceUrls.filter(Boolean) : [],
             inputMediaUrl: g.inputMediaUrl || g.inputUrl || '',
             outputs: outputs,
@@ -458,24 +462,10 @@
         styleId: ['styleid'],
         endFrameUrl: ['endframeurl', 'endframe', 'endimageurl'],
         soundEffects: ['soundeffects', 'withsoundeffects', 'sound'],
-        cameraMotion: ['cameramotion'],
         maskUrl: ['maskurl', 'maskimageurl', 'mask'],
         editMode: ['editmode', 'retouchmode', 'maskmode', 'mode'],
-        preset: ['preset', 'presets'],
-        resemblance: ['resemblance'],
-        hdr: ['hdr'],
-        creativity: ['creativity'],
-        precisionPreset: ['precisionpreset', 'preset'],
-        sharpness: ['sharpness'],
-        grain: ['grain'],
-        ultraDetail: ['ultradetail'],
-        skinDetail: ['skindetail'],
-        sharpen: ['sharpen'],
-        smartGrain: ['smartgrain'],
-        optimizedFor: ['optimizedfor', 'optimisedfor'],
         customWidth: ['customwidth', 'width'],
         customHeight: ['customheight', 'height'],
-        loop: ['loop'],
         promptInfluence: ['promptinfluence']
     };
     var TOOLBAR_KEYS = ['resolution', 'quality'];
@@ -613,63 +603,24 @@
         return out;
     }
 
-    /** Settings Magnific documents for a tool, added where the server has not declared its own version. */
-    function supplements(category, tool, model) {
-        var h = haystack(tool, model);
-        var id = model ? model.id : '';
-        var raw = rawOf(tool, model);
-        if (category === 'image_edit') {
-            if (/upscal/.test(h)) {
-                if (id === 'creative') {
-                    return [
-                        select('preset', 'Preset', withDefault(['subtle', 'vivid', 'wild', 'custom'], humanise)),
-                        slider('creativity', 'Creativity', -10, 10, 1), slider('resemblance', 'Resemblance', -10, 10, 1), slider('hdr', 'HDR', -10, 10, 1)
-                    ];
-                }
-                if (id === 'crystal') return [slider('creativity', 'Creativity', 0, 10, 1)];
-                if (/^ultra/.test(id)) {
-                    return [
-                        select('precisionPreset', 'Preset', [{ value: '', label: 'Default' }, { value: 'balanced', label: 'Balanced' }, { value: 'portraits', label: 'Portraits' }, { value: 'grainyAnalog', label: 'Grainy analogue' }]),
-                        slider('sharpness', 'Sharpness', 0, 100, 1), slider('grain', 'Grain', 0, 100, 1), slider('ultraDetail', 'Fine detail', 0, 100, 1)
-                    ];
-                }
-            }
-            if (/skin/.test(h)) {
-                return [].concat(
-                    id === 'faithful' ? [slider('skinDetail', 'Skin detail', 0, 100, 1)] : [],
-                    id === 'flexible' ? [select('optimizedFor', 'Optimise for', [
-                        { value: '', label: 'Default' }, { value: 'enhance_skin', label: 'Skin' }, { value: 'enhance_everything', label: 'Everything' },
-                        { value: 'improve_lighting', label: 'Lighting' }, { value: 'transform_to_real', label: 'Realism' }, { value: 'no_make_up', label: 'No make-up' }
-                    ])] : [],
-                    [slider('sharpen', 'Sharpen', 0, 100, 1), slider('smartGrain', 'Smart grain', 0, 100, 1)]
-                );
-            }
-            if (/expand|outpaint/.test(h)) {
-                return [
-                    number('customWidth', 'Custom width (px, optional)', MIN_PX, 4096, 1), number('customHeight', 'Custom height (px, optional)', MIN_PX, 4096, 1),
-                    select('resolution', 'Resolution', withDefault(['1k', '2k', '4k'], function (v) { return v.toUpperCase(); }))
-                ];
-            }
-            if (isMaskTool(category, tool)) return [select('editMode', 'Mask mode', [{ value: 'replace', label: 'Replace' }, { value: 'erase', label: 'Erase' }], 'replace')];
-            return [];
+    /** The server's own field, given the control that suits it best here. The key and values never change. */
+    function presentField(f, category) {
+        var out = Object.assign({ section: 'main' }, f);
+        var optional = f.type === 'number' && f.def === '' && f.min !== null && f.max !== null && f.max <= 100;
+        if (optional) Object.assign(out, { type: 'range', label: f.label.replace(/\s*\([^)]*\)$/, '') });
+        if (isAlias(f.key, 'promptInfluence')) {
+            Object.assign(out, { label: 'Prompt influence', percent: f.max === 1 ? 100 : 1, hint: 'Higher follows the prompt more closely. Only used when making one variation.' });
         }
-        if (category === 'video' && tool && isVideoGenerator(tool)) {
-            var motions = raw.cameraMotions || raw.camera_motions;
-            return [].concat(
-                raw.supportsEndFrame === false ? [] : [Object.assign(text('endFrameUrl', 'End frame (optional)', 'media'), { accept: ACCEPT.image })],
-                raw.supportsSoundEffects === false ? [] : [toggle('soundEffects', 'Sound effects', true)],
-                Array.isArray(motions) && motions.length ? [select('cameraMotion', 'Camera motion', [{ value: '', label: 'None' }].concat(motions.map(function (m) {
-                    return typeof m === 'object' && m ? { value: m.value !== undefined ? m.value : m.id, label: m.label || m.name || humanise(m.value || m.id) } : { value: m, label: humanise(m) };
-                })))] : [],
-                raw.supportsNegativePrompt === false ? [] : [text('negativePrompt', 'Negative prompt', 'textarea')]
-            );
-        }
-        if (category === 'audio' && isSfx(tool, model)) return [toggle('loop', 'Loop seamlessly'), slider('promptInfluence', 'Prompt influence', 0, 1, 0.05)];
-        return [];
+        if (isAlias(f.key, 'negativePrompt')) Object.assign(out, { label: 'Negative prompt', type: 'textarea' });
+        if (isAlias(f.key, 'soundEffects') && f.type === 'select') Object.assign(out, { label: 'Sound effects', type: 'toggle', options: [], def: true });
+        if (ADVANCED_KEYS.some(function (name) { return isAlias(f.key, name); })) out.section = 'advanced';
+        if (category === 'video' && isAlias(f.key, 'endFrameUrl')) out.section = 'frame';
+        return out;
     }
 
     function isSfx(tool, model) { return /sound|sfx/.test(haystack(tool, model)); }
-    function isMaskTool(category, tool) { return category === 'image_edit' && !!tool && (/retouch|inpaint|mask/.test(haystack(tool)) || tool.raw.supportsMask === true || tool.raw.requiresMask === true); }
+    /** Whether this model takes a painted mask. Only the server's own mask field counts, so a painted area is never ignored. */
+    function takesMask(tool, model) { return !!fieldNamed(declaredFields(tool, model) || [], 'maskUrl'); }
 
     /** Settings for a tool: what the server declares, otherwise sensible defaults by tool type. */
     function baseFields(category, tool, model) {
@@ -709,21 +660,15 @@
         var fields = baseFields(category, tool, model).filter(function (f) {
             return !OWN_CONTROL_KEYS.some(function (name) { return isAlias(f.key, name); });
         });
-        supplements(category, tool, model).forEach(function (extra) {
-            if (!fieldNamed(fields, extra.key)) fields.push(extra);
-        });
         return fields.map(function (f) {
-            var out = Object.assign({ section: 'main' }, f);
-            if (ADVANCED_KEYS.some(function (name) { return isAlias(f.key, name); })) out.section = 'advanced';
-            if (isAlias(f.key, 'endFrameUrl') && category === 'video') out.section = 'frame';
-            if (isMaskTool(category, tool) && isAlias(f.key, 'editMode')) out.section = 'mask';
-            if (isAlias(f.key, 'promptInfluence')) out.percent = f.max === 1 ? 100 : 1;
+            var out = presentField(f, category);
+            if (takesMask(tool, model) && isAlias(f.key, 'editMode')) out.section = 'mask';
             if (category === 'video' && isVideoGenerator(tool) && isAlias(f.key, 'aspectRatio') && f.options.length) {
                 // The full range stays visible, so it is clear which shapes need another model.
                 var known = f.options.map(function (o) { return String(o.value); });
                 out.options = f.options.concat(VIDEO_ASPECTS.filter(function (r) { return known.indexOf(r) === -1; }).map(function (r) {
                     return { value: r, label: humaniseRatio(r) + ' (not on this model)', disabled: true };
-                })).map(function (o) { return o.disabled ? o : Object.assign({}, o, { label: String(o.label) === 'auto' ? 'Auto' : o.label }); });
+                }));
             }
             return out;
         });
@@ -992,7 +937,7 @@
             count: 1,
             size: AUTO_SIZE,
             sizeSearch: '', sizeTab: 'all', customW: '', customH: '', sizeError: '',
-            styles: null, stylesLoading: false, stylesError: '', styleSearch: '', style: null,
+            styles: [], styleSeq: 0, stylesLoading: false, stylesError: '', styleSearch: '', style: null,
             advancedOpen: false,
             maskStrokes: 0, maskBrush: 8, maskSize: { width: 0, height: 0 }, maskSaving: false,
 
@@ -1060,18 +1005,24 @@
             toolChoices() {
                 const tools = this.toolsFor(this.category);
                 if (this.category === 'image_generate') return [];
-                if (this.category !== 'video') return tools.map((t) => ({ id: t.id, label: t.label }));
+                if (this.category !== 'video') {
+                    return tools.reduce((all, t) => {
+                        const painted = t.models.length > 1 && t.models.find((m) => takesMask(t, m));
+                        return all.concat({ id: t.id, label: t.label }, painted ? { id: t.id + '|' + painted.id, label: t.label + ' (Masked)' } : []);
+                    }, []);
+                }
                 const generators = tools.filter(isVideoGenerator);
                 const others = tools.filter((t) => !isVideoGenerator(t)).map((t) => ({ id: t.id, label: t.label }));
                 return (generators.length ? [{ id: '', label: 'Generate video' }] : []).concat(others);
             },
             toolChoice() {
                 const tool = this.currentTool();
-                return this.category === 'video' && tool && isVideoGenerator(tool) ? '' : this.toolId;
+                if (this.category === 'video' && tool && isVideoGenerator(tool)) return '';
+                return tool && tool.models.length > 1 && this.usesMask() ? this.toolId + '|' + this.modelId : this.toolId;
             },
             chooseTool(id) {
-                if (id) { this.selectTool(id); return; }
-                const first = this.pickerEntries()[0];
+                if (id) { this.selectTool.apply(this, id.split('|')); return; }
+                const first = this.mgConfig && this.mgConfig.entries.video[0];
                 if (first) this.selectTool(first.toolId, first.id);
             },
 
@@ -1083,9 +1034,9 @@
             usesModelPicker() { return this.generatesFromFamilies() || this.currentModels().length > 8; },
             pickerEntries() {
                 if (!this.mgConfig) return [];
-                if (this.generatesFromFamilies() || this.category === 'video' && !this.toolId) return this.mgConfig.entries[this.category] || [];
+                if (this.generatesFromFamilies()) return this.mgConfig.entries[this.category] || [];
                 const tool = this.currentTool();
-                return tool ? tool.models.map((m) => ({ key: tool.id + '|' + m.id, toolId: tool.id, id: m.id, label: m.label, credits: m.credits, featured: m.featured, provider: tool.label, description: String(m.raw.description || ''), tool: tool, model: m })) : [];
+                return tool ? tool.models.map((m) => ({ key: tool.id + '|' + m.id, toolId: tool.id, id: m.id, label: m.label, credits: m.credits, creditsHint: '', featured: m.featured, provider: tool.label, description: String(m.raw.description || ''), tool: tool, model: m })) : [];
             },
             /** Sections for the picker: Featured, then every model by provider. */
             modelGroups() {
@@ -1166,12 +1117,8 @@
             countOptions() {
                 const tool = this.currentTool();
                 if (!tool) return [];
-                const declared = rawOf(tool, this.currentModel()).counts;
-                if (Array.isArray(declared) && declared.length) return declared.map(Number).filter((n) => n > 0);
-                if (this.category === 'image_generate') return [1, 2, 4, 8, 12];
-                if (this.category === 'video' && isVideoGenerator(tool)) return [1, 2];
-                if (this.category === 'audio' && isSfx(tool, this.currentModel())) return [1, 2, 4];
-                return [];
+                const field = fieldNamed(declaredFields(tool, this.currentModel()) || [], 'count');
+                return field ? field.options.map((o) => Number(o.value)).filter((n) => n > 0) : [];
             },
             countLabel() { return this.category === 'image_generate' ? 'Number of images' : (this.category === 'video' ? 'Number of videos' : 'Variations'); },
             setCount(n) {
@@ -1188,6 +1135,13 @@
                 if (n < 2) return 'Generate';
                 return 'Generate ' + n + (this.category === 'image_generate' ? ' images' : (this.category === 'video' ? ' videos' : ' variations'));
             },
+
+            /**
+             * Saving or sending one particular result of a set needs a server that takes
+             * `outputIndex`. One that does not would quietly use the first instead.
+             */
+            canSaveOutput(index) { return index === 0 || !!(this.mgConfig && this.mgConfig.savesAnyOutput); },
+            firstOnlyText() { return 'Only the first result of a set can be saved or sent for now. To use another, download it.'; },
 
             /* ---- size ---- */
             sizeTabs() { return SIZE_TABS; },
@@ -1230,55 +1184,58 @@
                 this.size = { id: 'custom', group: 'custom', label: 'Custom', width: w, height: h, ratio: nearestRatio(w / h, DEFAULT_SIZES.ratios.map((r) => r.ratio)) };
             },
             takesPixels() { return supports(this.selectedEntries(), ['supportsCustomSize'], ''); },
-            /** Ratios every chosen model accepts; empty when the server does not list them. */
-            supportedRatios() {
-                const lists = this.selectedEntries().map((e) => listedValues(e.tool, e.model, 'aspectRatios', 'aspectRatio').map((o) => String(o.value)));
-                if (!lists.length || !lists.every((l) => l.length)) return [];
-                return lists[0].filter((r) => lists.every((l) => l.indexOf(r) !== -1));
-            },
-            /** What is actually sent: exact pixels where the model takes them, otherwise its closest ratio. */
+            /** Ratios this one model accepts; empty when the server does not list them. */
+            supportedRatios(entry) { return listedValues(entry.tool, entry.model, 'aspectRatios', 'aspectRatio').map((o) => String(o.value)); },
+            /**
+             * What is sent: exact pixels where a model takes them, otherwise its closest ratio. With
+             * several models both go, and the server gives each one whichever it can use.
+             */
             sizeRequest() {
                 const s = this.size;
-                if (s.width && this.takesPixels()) return { width: s.width, height: s.height };
-                const supported = this.supportedRatios();
+                const entries = this.selectedEntries();
+                const pixels = s.width ? { width: s.width, height: s.height } : {};
+                if (entries.length > 1) return Object.assign({ ratio: s.ratio }, entries.some((e) => supports([e], ['supportsCustomSize'], '')) ? pixels : {});
+                if (s.width && this.takesPixels()) return pixels;
+                const supported = entries.length ? this.supportedRatios(entries[0]) : [];
                 if (!supported.length || supported.indexOf(s.ratio) !== -1) return { ratio: s.ratio };
                 if (s.ratio === 'auto') return {};
                 return { ratio: nearestRatio(s.width ? s.width / s.height : ratioNumber(s.ratio), supported) || s.ratio };
             },
             sizeNote() {
-                const sent = this.sizeRequest();
-                const many = this.selectedEntries().length > 1;
-                if (this.size.width && !sent.width) {
-                    return (many ? 'Not every chosen model takes' : 'This model does not take') + ' exact pixels, so ' + this.size.width + ' × ' + this.size.height + ' px uses the matching ratio, ' + sent.ratio + '.';
+                const s = this.size;
+                const entries = this.selectedEntries();
+                if (entries.length > 1) {
+                    if (s.width && !this.takesPixels()) return 'Models that do not take exact pixels use the matching ratio, ' + s.ratio + ', or their closest one.';
+                    const lacking = entries.filter((e) => { const list = this.supportedRatios(e); return s.ratio !== 'auto' && list.length && list.indexOf(s.ratio) === -1; });
+                    return !s.width && lacking.length ? lacking.map((e) => e.label).join(', ') + ' will use the closest ratio to ' + s.ratio + '.' : '';
                 }
-                if (sent.ratio && sent.ratio !== this.size.ratio) return this.size.ratio + ' is not available on ' + (many ? 'every chosen model' : 'this model') + ', so the closest ratio, ' + sent.ratio + ', is used.';
+                const sent = this.sizeRequest();
+                if (s.width && !sent.width) return 'This model does not take exact pixels, so ' + s.width + ' × ' + s.height + ' px uses the matching ratio, ' + sent.ratio + '.';
+                if (sent.ratio && sent.ratio !== s.ratio) return s.ratio + ' is not available on this model, so the closest ratio, ' + sent.ratio + ', is used.';
                 return '';
             },
 
             /* ---- style ---- */
             canUseStyle() { return this.category === 'image_generate' && !refuses(this.selectedEntries(), ['supportsStyles', 'supportsStyle']); },
             async loadStyles() {
-                if (this.styles || this.stylesLoading) return;
+                const seq = ++this.styleSeq;
+                const q = this.styleSearch.trim();
                 this.stylesLoading = true;
                 this.stylesError = '';
                 try {
-                    const data = await api('/styles');
-                    const list = data.styles || data.items || data.data || [];
-                    this.styles = (Array.isArray(list) ? list : []).map((s) => ({
-                        id: String(pick(s, ['id', 'styleId', '_id', 'slug']) || ''),
-                        name: String(pick(s, ['name', 'label', 'title']) || 'Untitled style'),
-                        group: String(pick(s, ['category', 'group']) || ''),
-                        thumbnail: String(pick(s, ['thumbnailUrl', 'thumbnail', 'previewUrl', 'preview', 'imageUrl', 'image', 'cover']) || '')
-                    })).filter((s) => s.id);
+                    const data = await api('/styles' + (q ? '?q=' + encodeURIComponent(q) : ''));
+                    if (seq !== this.styleSeq) return;
+                    this.styles = (Array.isArray(data.styles) ? data.styles : []).map((s) => ({ id: String(s.id || ''), name: String(s.name || 'Untitled style'), thumbnail: String(s.thumbnailUrl || '') })).filter((s) => s.id);
+                    // A reused generation only records the style's id.
+                    const known = this.style && this.styles.find((s) => s.id === this.style.id);
+                    if (known) this.style = known;
                 } catch (e) {
+                    if (seq !== this.styleSeq) return;
+                    this.styles = [];
                     this.stylesError = e.status === 404 ? 'Styles are not available on the server yet.' : e.message;
                 } finally {
-                    this.stylesLoading = false;
+                    if (seq === this.styleSeq) this.stylesLoading = false;
                 }
-            },
-            styleOptions() {
-                const q = this.styleSearch.trim().toLowerCase();
-                return (this.styles || []).filter((s) => !q || (s.name + ' ' + s.group).toLowerCase().indexOf(q) !== -1);
             },
             chooseStyle(s) { this.style = s; this.closePicker(); this.queueEstimate(); },
 
@@ -1298,12 +1255,13 @@
                 return f.percent ? Math.round(v * f.percent) + '%' : String(v);
             },
             inputSpec() { return inputSpec(this.category, this.currentTool(), this.currentModel()); },
-            promptRequired() { return !this.erasing() && promptRequired(this.category, this.currentTool(), this.currentModel()); },
+            promptRequired() { return this.usesMask() ? !this.erasing() : promptRequired(this.category, this.currentTool(), this.currentModel()); },
+            /** A chosen style counts as one of the references. */
             maxReferences() {
                 return this.selectedEntries().reduce((max, e) => {
                     const n = num(pick(rawOf(e.tool, e.model), ['maxReferences', 'maxReferenceImages']));
                     return n === null ? max : Math.min(max, n);
-                }, MAX_REFERENCES);
+                }, MAX_REFERENCES) - (this.style && this.canUseStyle() ? 1 : 0);
             },
 
             /** Keep previous values that are still valid for the new tool or model. */
@@ -1313,6 +1271,7 @@
                     const old = previous ? previous[f.key] : undefined;
                     const n = Number(old);
                     const inRange = (f.type !== 'range' && f.type !== 'number') || ((f.min === null || n >= f.min) && (f.max === null || n <= f.max));
+                    if (f.type === 'toggle' && old !== undefined) { next[f.key] = old === true || old === 'true'; return; }
                     const valid = old !== undefined && old !== '' && inRange && (!f.options.length || f.options.some((o) => !o.disabled && String(o.value) === String(old)));
                     next[f.key] = valid ? old : f.def;
                 });
@@ -1369,13 +1328,9 @@
                upload: Magnific needs a black and white mask with the same pixels as the source,
                where white is the part to change. */
             maskSource() { return ''; },
-            usesMask() { return isMaskTool(this.category, this.currentTool()); },
+            usesMask() { return takesMask(this.currentTool(), this.currentModel()); },
             maskMode() { const f = this.fieldsIn('mask')[0]; return f ? String(this.params[f.key]) : 'replace'; },
             erasing() { return this.usesMask() && this.maskMode() === 'erase'; },
-            maskRequired() {
-                const tool = this.currentTool();
-                return this.usesMask() && (this.erasing() || rawOf(tool, this.currentModel()).requiresMask === true || /mask/.test(haystack(tool)));
-            },
             hasMask() { return this.maskStrokes > 0 && mask.source === this.maskSource(); },
             openMask() {
                 if (mask.source !== this.maskSource()) { this.clearMask(); mask.source = this.maskSource(); }
@@ -1413,7 +1368,7 @@
                 // Setting the size also wipes the canvas.
                 canvas.width = Math.round(canvas.clientWidth * ratio);
                 canvas.height = Math.round(canvas.clientHeight * ratio);
-                this.paintMask(canvas, canvas.width, canvas.height, '#6366f1');
+                this.paintMask(canvas, canvas.width, canvas.height, '#ec4899');
             },
             maskPoint(event) {
                 const box = event.currentTarget.getBoundingClientRect();
@@ -1471,8 +1426,8 @@
 
             /**
              * The choice as the API takes it, for both the estimate and the request itself so the
-             * price shown is the price of what is sent. The number of outputs, size and style are
-             * also in `params`, which the log keeps and Reuse settings restores from.
+             * price shown is the price of what is sent. The number of outputs, size and style go in
+             * `params` too, beside the settings the log keeps.
              */
             requestBody() {
                 const entries = this.selectedEntries();
@@ -1483,8 +1438,8 @@
                 if (this.category === 'image_generate') {
                     const size = this.sizeRequest();
                     if (size.width) { set('width', size.width); set('height', size.height); }
-                    else if (size.ratio) { body.aspect_ratio = size.ratio; body.params.aspectRatio = size.ratio; }
-                    if (this.style && this.canUseStyle()) { set('styleId', this.style.id); body.params.styleName = this.style.name; }
+                    if (size.ratio) { body.aspect_ratio = size.ratio; body.params.aspectRatio = size.ratio; }
+                    if (this.style && this.canUseStyle()) { set('styleId', this.style.id); }
                 }
                 return body;
             },
@@ -1501,7 +1456,8 @@
                 if (g.category !== 'image_generate') return;
                 if (g.size.width && g.size.height) this.setPixels(g.size.width, g.size.height);
                 else this.setRatio(g.size.ratio || 'auto');
-                this.style = g.styleId ? { id: g.styleId, name: g.styleName || 'Previous style', thumbnail: '' } : null;
+                this.style = g.styleId ? { id: g.styleId, name: 'Style ' + g.styleId, thumbnail: '' } : null;
+                if (this.style) this.loadStyles();
             },
 
             queueEstimate(provisional) {
@@ -1540,7 +1496,7 @@
             },
             estimateText() {
                 const credits = this.estimate && this.estimate.credits;
-                if (credits === null || credits === undefined) return this.estimating ? 'Calculating…' : '—';
+                if (credits === null || credits === undefined) return this.estimating ? 'Calculating…' : (this.estimate ? 'Depends on your input' : '—');
                 return (this.estimating ? '≈ ' : '') + formatCredits(credits) + ' credits';
             },
             estimateBreakdown() {
