@@ -5,6 +5,14 @@ All notable changes to the Esirom Agency Hub will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-22
+
+Needs backend 1.14.0 (`/api/magnific/*`). Create a WordPress page with the slug `magnific-studio` and assign it the **Magnific Studio** template.
+
+- **Magnific Studio** (staff and admins): image generation, image editing and upscaling, video and audio in one place. A client (or Internal / Esirom) must be chosen before generating, the credit cost is shown before you press Generate, and results update on their own. Send results to the Content Bank, save them as Concepts or use them as the source for the next edit.
+- **Generate with Magnific on Concepts**: turns a Concept's brief, caption and reference images into a draft, then **Send to Designer (finishing touches)** or **Send for Client Approval**.
+- **Usage & Audit** (admins): monthly totals by staff member (client and internal work), client and tool, monthly credit caps and on/off switch per person, and a filterable audit log.
+
 ## [2.6.0] - 2026-12-16
 
 Needs backend 1.13.0.
